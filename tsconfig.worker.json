@@ -9,7 +9,8 @@
     "skipLibCheck": true,
     "noEmit": true,
     "isolatedModules": true,
-    "types": ["@cloudflare/workers-types"]
+    "allowImportingTsExtensions": true,
+    "types": []
   },
-  "include": ["worker"]
+  "include": ["worker", "cloudflare.config.ts", ".cloudflare/types"]
 }

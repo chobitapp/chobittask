@@ -41,22 +41,27 @@ await chobittask.report(tasks[0].id, "やったことと結果");
 
 ## 開発
 
+Cloudflare の CLI は [`cf`](https://developers.cloudflare.com/cf/)（1.0 RC）を使っています。プロジェクトの devDependencies に入っているので、別途インストールは不要です。設定は `cloudflare.config.ts` にあり、Wrangler の設定ファイルはありません。
+
 ```bash
 pnpm install
-pnpm dev        # http://localhost:5173
+pnpm dev        # cf dev。http://localhost:5173
 pnpm test       # 自然文の解釈・繰り返し・データ操作のテスト
 pnpm lint       # Biome
-pnpm typecheck
+pnpm typecheck  # cf workers types で Worker の型を生成してから tsc
+pnpm preview    # 本番ビルドをローカルの Workers ランタイムで確認
 ```
 
 ## デプロイ（Cloudflare Workers）
 
 ```bash
-pnpm wrangler login
-pnpm run deploy
+pnpm exec cf auth login
+pnpm run deploy   # 型チェックのあと cf deploy
 ```
 
-静的アセットは Worker を起動せずに配信し、Worker が動くのは `/api/*` だけです。静的アセットへのリクエストは無料・無制限のため、ログイン機能を入れるまでは Workers の無料枠で運用できます。
+`pnpm exec cf deploy --dry-run` で、ログインせずにビルドと設定を確かめられます。CI では `cf auth login` の代わりに環境変数 `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を設定します。
+
+静的アセットは Worker を起動せずに配信し、Worker が動くのは `/api/*` だけです（`cloudflare.config.ts` の `runWorkerFirst`）。静的アセットへのリクエストは無料・無制限のため、ログイン機能を入れるまでは Workers の無料枠で運用できます。
 
 ## 構成
 
@@ -72,6 +77,7 @@ src/
     ai.ts         window.chobittask と WebMCP
   components/   画面
 worker/         Cloudflare Workers のエントリ（/api/*）
+cloudflare.config.ts  Workers の設定（cf CLI）
 public/         llms.txt・PWA のファイル
 ```
 
