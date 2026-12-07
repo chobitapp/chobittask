@@ -125,7 +125,9 @@ const RULES: Rule[] = [
     kind: "recurrence",
     re: ja("毎週((?:[月火水木金土日](?:曜日|曜)?[・、,と]?)+)"),
     apply: (g, ctx) => {
-      const days = [...new Set([...(g[1] ?? "")].filter((c) => c in WD).map((c) => WD[c] as number))];
+      const days = [
+        ...new Set([...(g[1] ?? "")].filter((c) => c in WD).map((c) => WD[c] as number)),
+      ];
       return setRecurrence(ctx, { unit: "week", interval: 1, weekdays: days });
     },
   },
@@ -321,12 +323,14 @@ const RULES: Rule[] = [
   {
     kind: "date",
     re: ja("(?:(\\d{4})年)?(\\d{1,2})月(\\d{1,2})日"),
-    apply: (g, ctx) => setDate(ctx, monthDay(ctx.today, num(g[2]), num(g[3]), num(g[1]) || undefined)),
+    apply: (g, ctx) =>
+      setDate(ctx, monthDay(ctx.today, num(g[2]), num(g[3]), num(g[1]) || undefined)),
   },
   {
     kind: "date",
     re: ja("(?:(\\d{4})/)?(\\d{1,2})/(\\d{1,2})"),
-    apply: (g, ctx) => setDate(ctx, monthDay(ctx.today, num(g[2]), num(g[3]), num(g[1]) || undefined)),
+    apply: (g, ctx) =>
+      setDate(ctx, monthDay(ctx.today, num(g[2]), num(g[3]), num(g[1]) || undefined)),
   },
   {
     kind: "date",

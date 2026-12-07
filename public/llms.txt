@@ -1,0 +1,44 @@
+# chobittask
+
+> ログイン不要ですぐ使える個人向けタスク管理アプリ。ユーザーはタスクを AI に依頼でき、AI はページを通してタスクを読み書きします。
+
+タスクはユーザーのブラウザ（localStorage）にだけ保存されています。サーバーの API はまだありません。
+AI はユーザーが開いている chobittask のタブを通して操作します。
+
+## 操作方法
+
+### 1. window.chobittask（ブラウザを操作できる AI 向け）
+
+ページ上で JavaScript を実行できる場合は、`window.chobittask` を使ってください。操作は画面に即座に反映され、ユーザーは通知から取り消せます。
+
+```js
+await chobittask.help()                 // 使い方の全文
+await chobittask.listAiRequests()       // AI に依頼された未報告のタスク（優先度順）
+await chobittask.start(id)              // 着手を知らせる（作業中になる）
+await chobittask.report(id, "結果")     // 報告する（ユーザーの確認待ちになる）
+await chobittask.listTasks({ view: "today" })
+await chobittask.addTask("明日 15時 資料を送る #仕事 p1")
+await chobittask.updateTask(id, { due: "2026-12-25", priority: 2 })
+await chobittask.completeTask(id)
+```
+
+### 2. WebMCP（navigator.modelContext）
+
+WebMCP に対応したブラウザでは、同じ操作を `chobittask_list_ai_requests`、`chobittask_report_ai_task` などのツールとして公開しています。
+
+## AI 依頼の流れ
+
+1. ユーザーがタスクの担当を「ai」にする（クイック追加で `@ai` を付ける）
+2. AI は `listAiRequests()` で依頼を取得し、title・note・comments（ユーザーの追加指示）を読む
+3. `start(id)` で着手を知らせ、作業する
+4. `report(id, text)` でやったことと結果を報告する。タスクは review（確認待ち）になる
+5. ユーザーが報告を確認して完了にする。やり直しの場合は queued に戻り、comments に追加の指示が付く
+
+完了にするのは基本的にユーザーです。AI は報告までにとどめてください。
+
+## データの形
+
+- priority: 1（最優先）〜 4（なし）
+- due: "YYYY-MM-DD" または "YYYY-MM-DD HH:mm"。書き込み時は「明日 15時」「毎週月曜」のような日本語の自然文も使えます
+- assignee: "me" | "ai"
+- aiStatus: "queued"（依頼済み）| "working"（作業中）| "review"（確認待ち）| null

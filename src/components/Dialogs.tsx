@@ -1,0 +1,217 @@
+import { useEffect, useRef, useState } from "react";
+import { actions, store } from "../lib/app";
+import { parseData } from "../lib/storage";
+import { dismissToast, showToast, subscribeToasts, type Toast } from "../lib/toast";
+import { Icon } from "./Icon";
+
+export function Modal({
+  onClose,
+  children,
+  className = "",
+  label,
+}: {
+  onClose: () => void;
+  children: React.ReactNode;
+  className?: string;
+  label: string;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+  return (
+    <>
+      <div className="backdrop" onClick={onClose} aria-hidden="true" />
+      <div className="modal-wrap" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+        <div className={`modal ${className}`} role="dialog" aria-modal="true" aria-label={label}>
+          {children}
+        </div>
+      </div>
+    </>
+  );
+}
+
+const SHORTCUTS: [string, string][] = [
+  ["タスクを追加", "q"],
+  ["検索", "/"],
+  ["下 / 上のタスクを選ぶ", "j / k"],
+  ["詳細を開く", "Enter"],
+  ["完了にする", "e"],
+  ["期日を今日 / 明日に", "t / m"],
+  ["期日を選ぶ", "s"],
+  ["優先度", "1〜4"],
+  ["AI に依頼 / 自分に戻す", "i"],
+  ["上下に移動", "⌥ ↑ / ↓"],
+  ["削除", "Delete"],
+  ["元に戻す", "z / ⌘Z"],
+  ["受信箱 / 今日 / 近日予定", "g i / g t / g u"],
+  ["AI に依頼 / 完了済み", "g a / g c"],
+  ["メニューの開閉", "["],
+  ["閉じる", "Esc"],
+];
+
+export function HelpDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <Modal onClose={onClose} className="panel" label="キーボードショートカット">
+      <button type="button" className="icon-btn close" aria-label="閉じる" onClick={onClose}>
+        <Icon name="close" />
+      </button>
+      <h2>キーボードショートカット</h2>
+      <div className="shortcuts">
+        {SHORTCUTS.map(([label, key]) => (
+          <div key={label}>
+            <span>{label}</span>
+            <kbd>{key}</kbd>
+          </div>
+        ))}
+      </div>
+      <h3>クイック追加の書き方</h3>
+      <p>
+        タスク名に続けて書くと自動で読み取ります。
+        <br />
+        日付: 今日 / 明日 / 金曜 / 来週水曜 / 12/25 / 3日後　時刻: 15時 / 午後3時半 / 10:30
+        <br />
+        繰り返し: 毎日 / 平日 / 毎週月・木 / 毎月25日 / 隔週　その他: #プロジェクト / p1〜p4 / @ai
+      </p>
+    </Modal>
+  );
+}
+
+const AGENT_PROMPT = `chobittask（タスク管理アプリ）のタブを開いています。ページ上の JavaScript で window.chobittask を使って操作してください。
+まず await chobittask.help() を実行して使い方を確認し、
+await chobittask.listAiRequests() で私が AI に依頼したタスクを取得して、順番に対応してください。
+着手したら chobittask.start(id)、終わったら chobittask.report(id, "やったことと結果") で報告してください。`;
+
+export function SettingsDialog({ onClose }: { onClose: () => void }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [copied, setCopied] = useState(false);
+  const webmcp = "modelContext" in navigator;
+
+  const exportJson = () => {
+    const blob = new Blob([JSON.stringify(store.getData(), null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `chobittask-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const importJson = async (file: File) => {
+    try {
+      const data = parseData(await file.text());
+      if (!data.tasks.length && !data.projects.length) throw new Error("empty");
+      actions.importData(data);
+      onClose();
+    } catch {
+      showToast("読み込めないファイルです");
+    }
+  };
+
+  return (
+    <Modal onClose={onClose} className="panel" label="設定と AI 連携">
+      <button type="button" className="icon-btn close" aria-label="閉じる" onClick={onClose}>
+        <Icon name="close" />
+      </button>
+      <h2>設定・AI 連携</h2>
+
+      <h3>AI にタスクを任せる</h3>
+      <p>
+        タスクに <code>@ai</code> を付けるか、担当を「AI」にすると AI への依頼になります。AI
+        は依頼を読み取り、作業して報告を書き戻します。報告が届くと「AI
+        に依頼」に「確認」と表示されます。
+      </p>
+      <p>
+        <strong>ブラウザを操作できる AI</strong>（Claude in Chrome
+        など）には、このタブで次のように頼んでください。
+      </p>
+      <div className="codebox">{AGENT_PROMPT}</div>
+      <div className="row" style={{ marginTop: 8 }}>
+        <button
+          type="button"
+          className="btn"
+          onClick={async () => {
+            await navigator.clipboard.writeText(AGENT_PROMPT);
+            setCopied(true);
+          }}
+        >
+          <Icon name={copied ? "check" : "copy"} size={14} />
+          {copied ? "コピーしました" : "指示文をコピー"}
+        </button>
+        <a className="btn ghost" href="/llms.txt" target="_blank" rel="noreferrer">
+          AI 向けの説明（llms.txt）
+        </a>
+      </div>
+      <p>
+        <strong>WebMCP</strong> に対応したブラウザでは、AI がツールとしてタスクを直接操作できます（
+        {webmcp ? "このブラウザは対応しています" : "このブラウザは未対応です"}）。 チャットの AI
+        には、タスク詳細の「依頼文をコピー」で依頼文を渡せます。
+      </p>
+
+      <h3>データ</h3>
+      <p>
+        タスクはこのブラウザの中だけに保存されています。他の端末との同期は Google
+        ログイン機能で対応予定です。
+      </p>
+      <div className="row">
+        <button type="button" className="btn" onClick={exportJson}>
+          <Icon name="download" size={14} />
+          書き出す（JSON）
+        </button>
+        <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
+          <Icon name="upload" size={14} />
+          読み込む
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) importJson(f);
+            e.target.value = "";
+          }}
+        />
+      </div>
+    </Modal>
+  );
+}
+
+export function Toasts() {
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  useEffect(() => subscribeToasts(setToasts), []);
+  return (
+    <div className="toasts" aria-live="polite">
+      {toasts.map((t) => (
+        <div className="toast" key={t.id}>
+          <span>{t.message}</span>
+          {t.undo && (
+            <button
+              type="button"
+              onClick={() => {
+                dismissToast(t.id);
+                actions.undo();
+              }}
+            >
+              元に戻す
+            </button>
+          )}
+          <button
+            type="button"
+            className="x"
+            aria-label="閉じる"
+            onClick={() => dismissToast(t.id)}
+          >
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}

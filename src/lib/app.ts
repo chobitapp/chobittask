@@ -80,6 +80,27 @@ export const actions = {
     store.commit((d) => ops.deleteComment(d, taskId, commentId), "コメント削除");
   },
 
+  /** 別の見出しへドラッグした時。属性の変更と並べ替えを 1 回の取り消し単位にまとめる */
+  moveTo(id: string, patch: ops.TaskPatch, orderedIds: string[]) {
+    store.commit(
+      (d) => ops.reorderTasks(ops.updateTask(d, id, patch, nowIso()), orderedIds),
+      "移動",
+    );
+  },
+
+  /** 期限切れをまとめて別の日に移す。時刻は元のまま残す */
+  reschedule(ids: string[], date: string) {
+    store.commit((d) => {
+      let next = d;
+      for (const id of ids) {
+        const t = next.tasks.find((x) => x.id === id);
+        next = ops.updateTask(next, id, { due: { ...t?.due, date } }, nowIso());
+      }
+      return next;
+    }, "日付の変更");
+    showToast(`${ids.length}件を移動しました`, { undo: true });
+  },
+
   reorder(ids: string[]) {
     store.commit((d) => ops.reorderTasks(d, ids), "並べ替え");
   },

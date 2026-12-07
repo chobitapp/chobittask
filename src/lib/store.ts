@@ -73,6 +73,10 @@ export class Store {
     this.commit(() => data, label);
   }
 
+  clearUndo() {
+    this.undoStack = [];
+  }
+
   canUndo(): boolean {
     return this.undoStack.length > 0;
   }

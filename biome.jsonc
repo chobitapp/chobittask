@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": { "includes": ["**", "!**/dist", "!**/.wrangler", "!**/worker-configuration.d.ts"] },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "javascript": { "formatter": { "quoteStyle": "double" } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "a11y": {
+        // タスク行や背景のクリックは、マウス向けの近道として付けている。
+        // キーボードでは j/k・Enter・Esc などのショートカットで同じ操作ができるため、要素ごとのキー操作は求めない
+        "noStaticElementInteractions": "off",
+        "useKeyWithClickEvents": "off",
+        // 入力欄はユーザーが追加・編集を始めた時にだけ出すので、出た瞬間に入力できる方が使いやすい
+        "noAutofocus": "off"
+      },
+      "style": {
+        // メディアクエリ内での上書きを誤検知するため
+        "noDescendingSpecificity": "off"
+      }
+    }
+  },
+  "assist": { "actions": { "source": { "organizeImports": "on" } } }
+}

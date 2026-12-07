@@ -108,7 +108,12 @@ export interface CompleteResult {
 }
 
 /** 繰り返しタスクは完了にせず次の期日へ進める */
-export function completeTask(data: AppData, id: string, now: string, today: string): CompleteResult {
+export function completeTask(
+  data: AppData,
+  id: string,
+  now: string,
+  today: string,
+): CompleteResult {
   const task = data.tasks.find((t) => t.id === id);
   if (!task || task.completedAt) return { data, nextDate: null };
   if (task.recurrence && task.due) {
@@ -194,7 +199,9 @@ export function reorderTasks(data: AppData, orderedIds: string[]): AppData {
   const orderOf = new Map(orderedIds.map((id, i) => [id, slots[i] ?? 0]));
   return {
     ...data,
-    tasks: data.tasks.map((t) => (orderOf.has(t.id) ? { ...t, order: orderOf.get(t.id) ?? t.order } : t)),
+    tasks: data.tasks.map((t) =>
+      orderOf.has(t.id) ? { ...t, order: orderOf.get(t.id) ?? t.order } : t,
+    ),
   };
 }
 
@@ -285,6 +292,8 @@ export interface Section {
   tasks: Task[];
   /** この見出しの下で追加した時に付ける期日 */
   addDue?: Due | null;
+  /** 別の見出しからこの見出しへドラッグした時に適用する変更。無ければこの見出しへは移せない */
+  dropPatch?: TaskPatch;
   tone?: "overdue" | "normal";
 }
 
@@ -315,22 +324,29 @@ export function sectionsForView(data: AppData, view: ViewId, today: string): Sec
         },
       ];
     case "today": {
-      const overdue = tasks.filter((t) => open(t) && t.due && t.due.date < today).sort(byDueThenOrder);
+      const overdue = tasks
+        .filter((t) => open(t) && t.due && t.due.date < today)
+        .sort(byDueThenOrder);
       const todays = tasks.filter((t) => open(t) && t.due?.date === today).sort(byOrder);
       const sections: Section[] = [];
-      if (overdue.length) sections.push({ key: "overdue", title: "期限切れ", tasks: overdue, tone: "overdue" });
+      if (overdue.length)
+        sections.push({ key: "overdue", title: "期限切れ", tasks: overdue, tone: "overdue" });
       sections.push({
         key: "today",
         title: overdue.length ? "今日" : "",
         tasks: todays,
         addDue: { date: today },
+        dropPatch: { due: { date: today } },
       });
       return sections;
     }
     case "upcoming": {
       const sections: Section[] = [];
-      const overdue = tasks.filter((t) => open(t) && t.due && t.due.date < today).sort(byDueThenOrder);
-      if (overdue.length) sections.push({ key: "overdue", title: "期限切れ", tasks: overdue, tone: "overdue" });
+      const overdue = tasks
+        .filter((t) => open(t) && t.due && t.due.date < today)
+        .sort(byDueThenOrder);
+      if (overdue.length)
+        sections.push({ key: "overdue", title: "期限切れ", tasks: overdue, tone: "overdue" });
       for (let i = 0; i < UPCOMING_DAYS; i++) {
         const date = addDays(today, i);
         sections.push({
@@ -338,6 +354,7 @@ export function sectionsForView(data: AppData, view: ViewId, today: string): Sec
           title: date,
           tasks: tasks.filter((t) => open(t) && t.due?.date === date).sort(byOrder),
           addDue: { date },
+          dropPatch: { due: { date } },
         });
       }
       const later = tasks
@@ -350,9 +367,24 @@ export function sectionsForView(data: AppData, view: ViewId, today: string): Sec
       const ai = tasks.filter((t) => open(t) && t.assignee === "ai");
       const of = (s: AiStatus) => ai.filter((t) => t.aiStatus === s).sort(byOrder);
       return [
-        { key: "review", title: "確認待ち", tasks: of("review") },
-        { key: "working", title: "AI が作業中", tasks: of("working") },
-        { key: "queued", title: "依頼済み", tasks: of("queued") },
+        {
+          key: "review",
+          title: "確認待ち",
+          tasks: of("review"),
+          dropPatch: { aiStatus: "review" },
+        },
+        {
+          key: "working",
+          title: "AI が作業中",
+          tasks: of("working"),
+          dropPatch: { aiStatus: "working" },
+        },
+        {
+          key: "queued",
+          title: "依頼済み",
+          tasks: of("queued"),
+          dropPatch: { aiStatus: "queued" },
+        },
       ];
     }
     case "completed": {
