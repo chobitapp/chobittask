@@ -25,11 +25,11 @@
 
 初期版のタスクはブラウザの中にしか無いため、AI は開いている chobittask のページを通して操作します。
 
-| AI の種類 | 使い方 |
-| --- | --- |
-| ブラウザを操作できる AI（Claude in Chrome など） | ページ上の `window.chobittask` を呼びます。設定画面に AI へ渡す指示文があります |
-| WebMCP 対応ブラウザの AI | `navigator.modelContext` に登録したツール（`chobittask_list_ai_requests` など）を使います |
-| チャットの AI | タスク詳細の「依頼文をコピー」で依頼文を渡し、返答を「AI の返答として記録」で貼り付けます |
+| AI の種類                                        | 使い方                                                                                    |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| ブラウザを操作できる AI（Claude in Chrome など） | ページ上の `window.chobittask` を呼びます。設定画面に AI へ渡す指示文があります           |
+| WebMCP 対応ブラウザの AI                         | `navigator.modelContext` に登録したツール（`chobittask_list_ai_requests` など）を使います |
+| チャットの AI                                    | タスク詳細の「依頼文をコピー」で依頼文を渡し、返答を「AI の返答として記録」で貼り付けます |
 
 AI 向けの説明は [`public/llms.txt`](public/llms.txt)、API の全文はページ上で `chobittask.help()` を実行すると読めます。
 
