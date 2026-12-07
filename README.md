@@ -1,5 +1,7 @@
 # chobittask
 
+https://chobittask.nanabit.dev
+
 ログイン不要ですぐ使える、個人向けのシンプルなタスク管理アプリです。機能は Todoist を参考に必要なものだけに絞り、毎日すばやく使えることを優先しています。タスクを AI に依頼し、AI に読み取らせて報告を書き戻させることもできます。
 
 ## できること
@@ -58,6 +60,10 @@ pnpm preview    # 本番ビルドをローカルの Workers ランタイムで�
 pnpm exec cf auth login
 pnpm run deploy   # 型チェックのあと cf deploy
 ```
+
+公開先は nanabit アカウントの `chobittask.nanabit.dev` です（`cloudflare.config.ts` の `domains`）。このディレクトリには `cf auth activate nanabit` で nanabit プロファイルを結び付けています。別の環境でデプロイする時も、先に `pnpm exec cf auth whoami` で操作先のアカウントを確認してください。
+
+タスクはドメインごとにブラウザへ保存されるため、URL が複数あるとデータが分かれます。そのため workers.dev の URL は無効にしています。
 
 `pnpm exec cf deploy --dry-run` で、ログインせずにビルドと設定を確かめられます。CI では `cf auth login` の代わりに環境変数 `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を設定します。
 

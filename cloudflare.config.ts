@@ -7,6 +7,9 @@ export default defineConfig({
     compatibilityDate: "2026-12-01",
     entrypoint,
     observability: { enabled: true },
+    domains: ["chobittask.nanabit.dev"],
+    // タスクはドメインごとのブラウザ保存なので、URL が複数あるとデータが分かれる。公開する URL を 1 つに絞る
+    workersDev: false,
     assets: {
       // SPA なので未知のパスは index.html を返す
       notFoundHandling: "single-page-application",
