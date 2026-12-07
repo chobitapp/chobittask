@@ -3,6 +3,7 @@ import type { StorageAdapter } from "./storage";
 import type { AppData } from "./types";
 
 export interface UndoEntry {
+  id: number;
   label: string;
   before: AppData;
   after: AppData;
@@ -38,6 +39,7 @@ export class Store {
   private data: AppData;
   private listeners = new Set<Listener>();
   private undoStack: UndoEntry[] = [];
+  private undoSeq = 0;
 
   constructor(private storage: StorageAdapter) {
     this.data = storage.load();
@@ -60,7 +62,7 @@ export class Store {
     const after = fn(before);
     if (after === before) return after;
     if (label) {
-      this.undoStack.push({ label, before, after });
+      this.undoStack.push({ id: ++this.undoSeq, label, before, after });
       if (this.undoStack.length > UNDO_LIMIT) this.undoStack.shift();
     }
     this.data = after;
@@ -81,8 +83,17 @@ export class Store {
     return this.undoStack.length > 0;
   }
 
-  undo(): UndoEntry | null {
-    const entry = this.undoStack.pop();
+  /** 直前に記録した取り消し単位の ID。通知の「元に戻す」をその操作に結び付けるために使う */
+  lastUndoId(): number | undefined {
+    return this.undoStack.at(-1)?.id;
+  }
+
+  /** id を渡すとその操作を、省略すると直前の操作を取り消す */
+  undo(id?: number): UndoEntry | null {
+    const index =
+      id === undefined ? this.undoStack.length - 1 : this.undoStack.findIndex((e) => e.id === id);
+    if (index < 0) return null;
+    const [entry] = this.undoStack.splice(index, 1);
     if (!entry) return null;
     const { before, after } = entry;
     this.data = {

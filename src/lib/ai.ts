@@ -79,7 +79,7 @@ function resolveProject(name: string | null | undefined): string | null | undefi
   return found ? found.id : actions.createProject(name);
 }
 
-const say = (msg: string) => showToast(`AI: ${msg}`, { undo: true });
+const say = (msg: string) => showToast(`AI: ${msg}`, { undoId: store.lastUndoId() });
 const short = (s: string) => (s.length > 20 ? `${s.slice(0, 20)}…` : s);
 
 export interface TaskFields {
@@ -218,9 +218,12 @@ export const api = {
   /** AI に依頼されたタスクに着手したことを知らせる */
   start(id: string, message?: string): AiTask {
     const t = mustTask(id);
-    if (t.assignee !== "ai") actions.update(id, { assignee: "ai" });
-    actions.update(id, { aiStatus: "working" }, "AI が着手");
-    if (message?.trim()) actions.comment(id, "ai", message);
+    // 通知の「元に戻す」で一度に戻せるよう、1 回の変更にまとめる
+    store.commit((d) => {
+      let next = ops.updateTask(d, id, { assignee: "ai", aiStatus: "working" }, nowIso());
+      if (message?.trim()) next = ops.addComment(next, id, "ai", message, nowIso()).data;
+      return next;
+    }, "AI が着手");
     say(`「${short(t.title)}」に着手`);
     return toAi(mustTask(id));
   },

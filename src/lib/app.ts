@@ -48,9 +48,9 @@ export const actions = {
     }, "完了");
     if (opts.silent) return;
     if (nextDate) {
-      showToast(`次回は${formatDue(nextDate, todayStr())}`, { undo: true });
+      showToast(`次回は${formatDue(nextDate, todayStr())}`, { undoId: store.lastUndoId() });
     } else {
-      showToast(`「${truncate(task.title)}」を完了`, { undo: true });
+      showToast(`「${truncate(task.title)}」を完了`, { undoId: store.lastUndoId() });
     }
     navigator.vibrate?.(10);
   },
@@ -63,7 +63,8 @@ export const actions = {
     const task = store.getData().tasks.find((t) => t.id === id);
     if (!task) return;
     store.commit((d) => ops.deleteTask(d, id), "削除");
-    if (!opts.silent) showToast(`「${truncate(task.title)}」を削除`, { undo: true });
+    if (!opts.silent)
+      showToast(`「${truncate(task.title)}」を削除`, { undoId: store.lastUndoId() });
   },
 
   comment(id: string, author: Assignee, text: string) {
@@ -98,7 +99,7 @@ export const actions = {
       }
       return next;
     }, "日付の変更");
-    showToast(`${ids.length}件を移動しました`, { undo: true });
+    showToast(`${ids.length}件を移動しました`, { undoId: store.lastUndoId() });
   },
 
   reorder(ids: string[]) {
@@ -126,16 +127,16 @@ export const actions = {
   deleteProject(id: string) {
     const p = store.getData().projects.find((x) => x.id === id);
     store.commit((d) => ops.deleteProject(d, id), "プロジェクト削除");
-    if (p) showToast(`プロジェクト「${truncate(p.name)}」を削除`, { undo: true });
+    if (p) showToast(`プロジェクト「${truncate(p.name)}」を削除`, { undoId: store.lastUndoId() });
   },
 
   importData(data: AppData) {
     store.replaceAll(data, "読み込み");
-    showToast("データを読み込みました", { undo: true });
+    showToast("データを読み込みました", { undoId: store.lastUndoId() });
   },
 
-  undo() {
-    const entry = store.undo();
+  undo(id?: number) {
+    const entry = store.undo(id);
     if (entry) showToast(`「${entry.label}」を取り消しました`);
   },
 };

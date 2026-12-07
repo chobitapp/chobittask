@@ -1,0 +1,78 @@
+# chobittask
+
+ログイン不要ですぐ使える、個人向けのシンプルなタスク管理アプリです。機能は Todoist を参考に必要なものだけに絞り、毎日すばやく使えることを優先しています。タスクを AI に依頼し、AI に読み取らせて報告を書き戻させることもできます。
+
+## できること
+
+- 受信箱・今日・近日予定・プロジェクト・検索・完了済み
+- クイック追加: `明日 15時 企画書を送る #仕事 p1 @ai` のように書くと、日付・時刻・プロジェクト・優先度・AI への依頼を読み取ります
+  - 日付: 今日 / 明日 / 明後日 / 金曜 / 来週水曜 / 今週末 / 12/25 / 1月5日 / 3日後 / 月末
+  - 時刻: 15時 / 午後3時半 / 10:30 / 9am
+  - 繰り返し: 毎日 / 平日 / 毎週月・木 / 毎月25日 / 隔週 / 3日ごと
+- 期日・優先度（p1〜p4）・繰り返し・メモ・やりとり（コメント）
+- ドラッグで並べ替え。近日予定では日付をまたいで動かすと期日が変わります
+- 完了・削除は通知から取り消せます
+- キーボードだけで操作できます（`?` で一覧）
+- スマホ対応、ダークモード、PWA（ホーム画面に追加・オフラインで起動）
+
+## AI にタスクを任せる
+
+タスクに `@ai` を付けるか、担当を「AI」にすると AI への依頼になります。依頼は次の順に進みます。
+
+1. 依頼済み（queued）: ユーザーが依頼した
+2. 作業中（working）: AI が着手した
+3. 確認待ち（review）: AI が報告した。ユーザーが内容を確認して完了にするか、やり直しを依頼する
+
+初期版のタスクはブラウザの中にしか無いため、AI は開いている chobittask のページを通して操作します。
+
+| AI の種類 | 使い方 |
+| --- | --- |
+| ブラウザを操作できる AI（Claude in Chrome など） | ページ上の `window.chobittask` を呼びます。設定画面に AI へ渡す指示文があります |
+| WebMCP 対応ブラウザの AI | `navigator.modelContext` に登録したツール（`chobittask_list_ai_requests` など）を使います |
+| チャットの AI | タスク詳細の「依頼文をコピー」で依頼文を渡し、返答を「AI の返答として記録」で貼り付けます |
+
+AI 向けの説明は [`public/llms.txt`](public/llms.txt)、API の全文はページ上で `chobittask.help()` を実行すると読めます。
+
+```js
+const tasks = await chobittask.listAiRequests();
+await chobittask.start(tasks[0].id);
+await chobittask.report(tasks[0].id, "やったことと結果");
+```
+
+## 開発
+
+```bash
+pnpm install
+pnpm dev        # http://localhost:5173
+pnpm test       # 自然文の解釈・繰り返し・データ操作のテスト
+pnpm lint       # Biome
+pnpm typecheck
+```
+
+## デプロイ（Cloudflare Workers）
+
+```bash
+pnpm wrangler login
+pnpm run deploy
+```
+
+静的アセットは Worker を起動せずに配信し、Worker が動くのは `/api/*` だけです。静的アセットへのリクエストは無料・無制限のため、ログイン機能を入れるまでは Workers の無料枠で運用できます。
+
+## 構成
+
+```
+src/
+  lib/          UI に依存しないロジック
+    parse.ts      クイック追加の自然文解釈
+    recurrence.ts 繰り返しの次回日の計算
+    ops.ts        データ操作（純粋関数）と一覧の抽出
+    store.ts      状態の保持・保存・取り消し
+    storage.ts    保存先の差し替え口（初期版は localStorage）
+    app.ts        UI と AI が共通で使う操作
+    ai.ts         window.chobittask と WebMCP
+  components/   画面
+worker/         Cloudflare Workers のエントリ（/api/*）
+public/         llms.txt・PWA のファイル
+```
+
+今後の予定は [docs/roadmap.md](docs/roadmap.md) にあります。

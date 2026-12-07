@@ -191,12 +191,12 @@ export function Toasts() {
       {toasts.map((t) => (
         <div className="toast" key={t.id}>
           <span>{t.message}</span>
-          {t.undo && (
+          {t.undoId !== undefined && (
             <button
               type="button"
               onClick={() => {
                 dismissToast(t.id);
-                actions.undo();
+                actions.undo(t.undoId);
               }}
             >
               元に戻す

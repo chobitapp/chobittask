@@ -99,4 +99,17 @@ describe("Store の取り消し", () => {
     expect(tasks.find((t) => t.id === a)?.completedAt).toBeNull();
     expect(tasks.find((t) => t.id === b)?.title).toBe("B2");
   });
+
+  it("ID を指定すると、その後の操作を残したまま古い操作だけを取り消す", () => {
+    const store = new Store(memoryAdapter());
+    store.commit((d) => ops.createTask(d, { title: "A" }, now).data, "追加");
+    const a = store.getData().tasks[0]?.id ?? "";
+    store.commit((d) => ops.completeTask(d, a, now, today).data, "完了");
+    const completeId = store.lastUndoId();
+    store.commit((d) => ops.createTask(d, { title: "B" }, now).data, "追加");
+    store.undo(completeId);
+    const tasks = store.getData().tasks;
+    expect(tasks.find((t) => t.id === a)?.completedAt).toBeNull();
+    expect(tasks.map((t) => t.title).sort()).toEqual(["A", "B"]);
+  });
 });
