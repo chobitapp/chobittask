@@ -1,0 +1,22 @@
+{
+  "name": "chobittask",
+  "owner": {
+    "name": "chobitapp"
+  },
+  "metadata": {
+    "description": "chobittask を AI から操作するための Claude Code プラグイン"
+  },
+  "plugins": [
+    {
+      "name": "chobittask",
+      "source": "./plugins/chobittask",
+      "description": "タスク管理アプリ chobittask のタスクを、ブラウザで開いたページの WebMCP のツールか window.chobittask を通して読み書きする skill。",
+      "version": "0.1.0",
+      "author": {
+        "name": "chobitapp"
+      },
+      "repository": "https://github.com/chobitapp/chobittask",
+      "category": "productivity"
+    }
+  ]
+}

@@ -79,7 +79,9 @@ export function TaskDetail({ task, data, onClose, onStep }: Props) {
   };
 
   const copyPrompt = async () => {
-    await navigator.clipboard.writeText(buildTaskPrompt(task, project, !!getModelContext()));
+    await navigator.clipboard.writeText(
+      buildTaskPrompt(task, project, location.origin, !!getModelContext()),
+    );
     showToast("AI への依頼文をコピーしました");
   };
 

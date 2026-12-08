@@ -12,10 +12,16 @@ const fmtTime = (iso: string) => {
 /**
  * chobittask を直接操作できない AI（チャット画面など）に、タスクを貼り付けて依頼するための文面。
  * 操作できる AI にはそのまま結果を書き戻す方法も伝える。
+ * url は依頼文をコピーしたページのオリジン。AI がどのタブを操作すればよいか分かるように書く。
  * webmcp は依頼文をコピーしたブラウザで WebMCP が有効かどうか。WebMCP が使えるのは今は Chrome だけなので、
  * 有効な時だけ Chrome と WebMCP のツールのことを書く。
  */
-export function buildTaskPrompt(task: Task, project: Project | undefined, webmcp = false): string {
+export function buildTaskPrompt(
+  task: Task,
+  project: Project | undefined,
+  url: string,
+  webmcp = false,
+): string {
   const lines = [
     "次のタスクをお願いします。終わったら、何をしたかと結果を報告してください。",
     "",
@@ -42,13 +48,14 @@ export function buildTaskPrompt(task: Task, project: Project | undefined, webmcp
   lines.push("", "## 報告の仕方", "");
   if (webmcp) {
     lines.push(
-      "chobittask は Chrome で開いていて、WebMCP（document.modelContext）でタスクを操作するツールを公開しています。",
+      `chobittask は Chrome で ${url} のタブを開いていて、WebMCP（document.modelContext）でタスクを操作するツールを公開しています。`,
       `WebMCP のツールを使える場合（Chrome DevTools MCP の list_webmcp_tools と execute_webmcp_tool など）は、chobittask_report_ai_task に \`{"id": "${task.id}", "text": "報告内容"}\` を渡して報告してください。`,
       `WebMCP のツールは使えないが chobittask のページを操作できる場合は、ページ上で ${report} を実行してください。`,
       "どちらもできない場合は、報告内容を返答してください。依頼者が chobittask に貼り付けます。",
     );
   } else {
     lines.push(
+      `chobittask は ${url} のタブで開いています。`,
       `chobittask のページを操作できる場合は、ページ上で ${report} を実行してください。`,
       "操作できない場合は、報告内容を返答してください。依頼者が chobittask に貼り付けます。",
     );

@@ -94,10 +94,11 @@ await chobittask.listAiRequests() で私が AI に依頼したタスクを取得
  * ブラウザを操作できる AI に渡す指示文。
  * WebMCP が使えるのは今は Chrome だけなので、このブラウザで有効な時だけ Chrome と WebMCP のことを書く。
  * どの手段でタブを操作するかは AI の環境で決まるため、WebMCP が使えない AI 向けに window.chobittask の手順も残す。
+ * url を書かないと、AI はどのタブを操作すればよいか分からない。
  */
-function agentPrompt(webmcp: boolean): string {
-  if (!webmcp) return `chobittask（タスク管理アプリ）のタブを開いています。${JS_STEPS}`;
-  return `Chrome で chobittask（タスク管理アプリ）のタブを開いています。このページは WebMCP（document.modelContext）でタスクを操作するツールを公開しています。
+function agentPrompt(url: string, webmcp: boolean): string {
+  if (!webmcp) return `${url} で chobittask（タスク管理アプリ）のタブを開いています。${JS_STEPS}`;
+  return `Chrome で ${url} の chobittask（タスク管理アプリ）のタブを開いています。このページは WebMCP（document.modelContext）でタスクを操作するツールを公開しています。
 WebMCP のツールを使える場合（Chrome DevTools MCP の list_webmcp_tools と execute_webmcp_tool など）は、それを使ってください。
 chobittask_list_ai_requests で私が AI に依頼したタスクを取得して、順番に対応してください。
 着手したら chobittask_start_ai_task、終わったら chobittask_report_ai_task でやったことと結果を報告してください。
@@ -109,7 +110,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState(false);
   const webmcp = !!getModelContext();
-  const prompt = agentPrompt(webmcp);
+  const prompt = agentPrompt(location.origin, webmcp);
   const fontSize = useFontSize();
 
   const exportJson = () => {

@@ -1,0 +1,8 @@
+{
+  "name": "chobittask",
+  "description": "タスク管理アプリ chobittask のタスクを、ブラウザで開いたページの WebMCP のツールか window.chobittask を通して読み書きする skill。",
+  "author": {
+    "name": "chobitapp"
+  },
+  "repository": "https://github.com/chobitapp/chobittask"
+}

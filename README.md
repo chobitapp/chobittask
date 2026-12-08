@@ -41,6 +41,25 @@ await chobittask.start(tasks[0].id);
 await chobittask.report(tasks[0].id, "やったことと結果");
 ```
 
+### AI に chobittask の扱い方を覚えさせる（Agent Skill）
+
+[`plugins/chobittask/skills/chobittask`](plugins/chobittask/skills/chobittask/SKILL.md) は、chobittask の URL や、WebMCP のツールと `window.chobittask` の使い分け、AI 依頼の進め方を AI に伝える Agent Skill です。入れておくと「chobittask のタスク一覧を見せて」「chobittask の AI 依頼をこなして」のように頼むだけで、AI がこの skill を読んで操作します。
+
+Skill はブラウザにつなぐ手段の代わりにはなりません。Claude in Chrome や、後述の Chrome DevTools MCP など、AI がブラウザを操作できる状態にしておく必要があります。
+
+Claude Code では、このリポジトリをプラグインのマーケットプレイスとして追加します。
+
+```
+/plugin marketplace add chobitapp/chobittask
+/plugin install chobittask@chobittask
+```
+
+claude.ai や Claude Desktop では、skill のフォルダを zip にして、設定の Skills からアップロードします。
+
+```bash
+cd plugins/chobittask/skills && zip -r chobittask.zip chobittask
+```
+
 ### Chrome DevTools MCP で WebMCP のツールを使う
 
 Claude Code などの AI から、普段使っている Chrome で開いた chobittask のタブを WebMCP のツールで操作できます。2026 年 12 月時点で WebMCP は Chrome のオリジントライアル中（Chrome 149〜162、2027-03-30 まで）です。chobittask は本番の URL でトライアルに登録しているので、Chrome 149 以降ならフラグを有効にしなくても使えます。トークンは `index.html` にあり、期限が来たら差し替えます。
