@@ -367,6 +367,8 @@ function tool(
 const READ_ONLY: ToolAnnotations = { readOnlyHint: true };
 const CONSEQUENTIAL: ToolAnnotations = { consequentialHint: true };
 
+// ブラウザは inputSchema の required を検証しない。必須の文字列が無い時に
+// String(undefined) で "undefined" という文字列が記録されないよう、s で取り出す
 const s = (v: unknown) => (typeof v === "string" ? v : undefined);
 
 function webMcpTools(): ModelContextTool[] {
@@ -446,7 +448,7 @@ function webMcpTools(): ModelContextTool[] {
       "AI に依頼されたタスクの作業結果を報告し、ユーザーの確認待ちにする。",
       { ...id, text: str("やったことと結果") },
       ["id", "text"],
-      (a) => api.report(String(a.id), String(a.text)),
+      (a) => api.report(String(a.id), s(a.text) ?? ""),
     ),
     tool(
       "chobittask_add_comment",
@@ -454,7 +456,7 @@ function webMcpTools(): ModelContextTool[] {
       "タスクにコメントを残す（AI の発言として記録）。",
       { ...id, text: str("コメント") },
       ["id", "text"],
-      (a) => api.addComment(String(a.id), String(a.text)),
+      (a) => api.addComment(String(a.id), s(a.text) ?? ""),
     ),
     tool(
       "chobittask_complete_task",
