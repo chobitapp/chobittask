@@ -257,7 +257,11 @@ export function quickAdd(
   today: string,
   defaults: QuickAddDefaults = {},
 ): { data: AppData; task: Task | null } {
-  const parsed = parseQuickAdd(text, today);
+  const parsed = parseQuickAdd(
+    text,
+    today,
+    data.projects.map((p) => p.name),
+  );
   if (!parsed.title) return { data, task: null };
   let next = data;
   let projectId = defaults.projectId ?? null;

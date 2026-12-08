@@ -133,6 +133,51 @@ describe("parseQuickAdd: 優先度・プロジェクト・AI", () => {
     expect(r.title).toBe("C#の勉強 help1");
   });
 
+  describe("空白を含むプロジェクト名", () => {
+    const names = ["Side Project", "Team Daily", "仕事", "仕事 A"];
+    const pn = (s: string) => parseQuickAdd(s, today, names);
+
+    it("既存の名前なら空白ごと読み取る", () => {
+      const r = pn("明日 企画を練る #Side Project p2");
+      expect(r.projectName).toBe("Side Project");
+      expect(r.title).toBe("企画を練る");
+      expect(r.priority).toBe(2);
+      expect(r.due?.date).toBe("2026-12-08");
+    });
+
+    it("大文字小文字・全角・空白の数が違っても既存の名前に揃える", () => {
+      const r = pn("資料　＃ｓｉｄｅ　　ｐｒｏｊｅｃｔ");
+      expect(r.projectName).toBe("Side Project");
+      expect(r.title).toBe("資料");
+    });
+
+    it("名前の一部が他の規則に先取りされない", () => {
+      const r = pn("振り返り #Team Daily");
+      expect(r.projectName).toBe("Team Daily");
+      expect(r.recurrence).toBeNull();
+      expect(r.title).toBe("振り返り");
+    });
+
+    it("前方が重なる名前は長い方を優先する", () => {
+      expect(pn("見積 #仕事 A").projectName).toBe("仕事 A");
+      expect(pn("見積 #仕事 B").projectName).toBe("仕事");
+      expect(pn("見積 #仕事 B").title).toBe("見積 B");
+    });
+
+    it("名前の途中で単語が続く時は既存の名前とみなさない", () => {
+      const r = pn("#Side Projects の整理");
+      expect(r.projectName).toBe("Side");
+      expect(r.title).toBe("Projects の整理");
+    });
+
+    it("トークンの位置は元の文字列と一致する", () => {
+      const input = "買い物　＃Ｓｉｄｅ Ｐｒｏｊｅｃｔ 明日";
+      const r = pn(input);
+      expect(r.tokens.map((t) => t.text)).toEqual(["＃Ｓｉｄｅ Ｐｒｏｊｅｃｔ", "明日"]);
+      for (const t of r.tokens) expect(input.slice(t.start, t.end)).toBe(t.text);
+    });
+  });
+
   it("トークンの位置は元の文字列と一致する", () => {
     const input = "買い物 明日 #家";
     const r = p(input);

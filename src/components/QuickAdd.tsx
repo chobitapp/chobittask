@@ -16,6 +16,24 @@ interface Props {
   announce?: boolean;
 }
 
+/** キャレットより前で最後に書かれた「#」と、その後ろの入力 */
+function findHashQuery(beforeCaret: string): { start: number; query: string } | null {
+  const m = /(?:^|[\s　])([#＃])([^#＃]*)$/.exec(beforeCaret);
+  if (!m?.[1]) return null;
+  return { start: beforeCaret.length - m[0].length + m[0].indexOf(m[1]), query: m[2] ?? "" };
+}
+
+const normalizeName = (s: string) => s.replace(/[\s　]+/g, " ").toLowerCase();
+
+function matchesHashQuery(name: string, query: string): boolean {
+  const q = normalizeName(query);
+  // 空白を含まない間は従来どおり部分一致で絞り込む
+  if (!/\s/.test(q)) return normalizeName(name).includes(q);
+  // 空白を含む入力は名前の先頭からの一致に限る。末尾が空白なら名前を書き終えたとみなす
+  if (q.endsWith(" ")) return false;
+  return normalizeName(name).startsWith(q);
+}
+
 /** IME で変換中の Enter を確定操作として扱わないための判定 */
 export const isComposing = (e: KeyboardEvent) => e.nativeEvent.isComposing || e.keyCode === 229;
 
@@ -28,20 +46,22 @@ export function QuickAdd({ defaults, onClose, announce }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
 
-  const parsed = useMemo(() => parseQuickAdd(text, today), [text, today]);
+  const projectNames = useMemo(() => data.projects.map((p) => p.name), [data.projects]);
+  const parsed = useMemo(
+    () => parseQuickAdd(text, today, projectNames),
+    [text, today, projectNames],
+  );
 
-  // 入力中の「#xxx」に合うプロジェクトを候補に出す
-  const hashQuery = /(?:^|[\s　])[#＃]([^\s　#＃]*)$/.exec(text.slice(0, caret))?.[1];
-  const suggestions =
-    hashQuery === undefined
-      ? []
-      : data.projects
-          .filter((p) => p.name.toLowerCase().includes(hashQuery.toLowerCase()))
-          .slice(0, 6);
+  // 入力中の「#xxx」に合うプロジェクトを候補に出す。
+  // 名前に空白を含むプロジェクトもあるため、空白より後ろも候補に合う間は入力の続きとみなす
+  const hash = findHashQuery(text.slice(0, caret));
+  const suggestions = hash
+    ? data.projects.filter((p) => matchesHashQuery(p.name, hash.query)).slice(0, 6)
+    : [];
 
   const pickProject = (name: string) => {
-    const before = text.slice(0, caret).replace(/[#＃][^\s　#＃]*$/, `#${name} `);
-    const next = before + text.slice(caret).replace(/^\S*/, "");
+    const before = `${text.slice(0, hash?.start ?? caret)}#${name} `;
+    const next = before + text.slice(caret).replace(/^\S*/, "").trimStart();
     setText(next);
     requestAnimationFrame(() => {
       inputRef.current?.focus();

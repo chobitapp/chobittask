@@ -44,6 +44,15 @@ describe("ops", () => {
     expect(d.tasks.every((t) => t.projectId === d.projects[0]?.id)).toBe(true);
   });
 
+  it("quickAdd は空白を含む既存のプロジェクトに入れる", () => {
+    let d = ops.createProject(ops.emptyData(), "Side Project", now).data;
+    const r = ops.quickAdd(d, "企画を練る #Side Project", now, today);
+    d = r.data;
+    expect(d.projects).toHaveLength(1);
+    expect(r.task?.projectId).toBe(d.projects[0]?.id);
+    expect(r.task?.title).toBe("企画を練る");
+  });
+
   it("繰り返しタスクは完了せずに次回へ進む", () => {
     let d = ops.quickAdd(ops.emptyData(), "毎日 日記", now, today).data;
     const id = d.tasks[0]?.id ?? "";

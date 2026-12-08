@@ -429,7 +429,41 @@ function firstOccurrence(r: Recurrence, today: string): string {
   return today;
 }
 
-function run(text: string, today: string): { ctx: Ctx; tokens: Token[]; rest: string } {
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * 既存のプロジェクト名をそのまま読み取る規則。汎用の「#xxx」は空白で切れるため、
+ * 「#Side Project」のように空白を含む名前はこちらで拾う。
+ * 名前の後半が「daily」のように他の規則に先取りされないよう、全規則より先に評価する。
+ */
+function projectNameRule(projectNames: readonly string[]): Rule | null {
+  const byKey = new Map<string, string>();
+  for (const name of projectNames) {
+    const key = toHalfWidth(name).trim().replace(/\s+/g, " ").toLowerCase();
+    if (key && !byKey.has(key)) byKey.set(key, name);
+  }
+  if (byKey.size === 0) return null;
+  // 「#仕事」と「#仕事 A」のように前方が重なる名前は、長い方を優先する
+  const alts = [...byKey.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map((k) => escapeRe(k).replace(/ /g, `${SP}+`));
+  return {
+    kind: "project",
+    re: new RegExp(`${BEFORE}#(${alts.join("|")})${WORD_END}`, "gi"),
+    apply: (g, ctx) => {
+      if (ctx.projectName) return false;
+      const key = (g[1] ?? "").replace(/\s+/g, " ").toLowerCase();
+      ctx.projectName = byKey.get(key) ?? g[1] ?? null;
+      return true;
+    },
+  };
+}
+
+function run(
+  text: string,
+  today: string,
+  projectNames: readonly string[] = [],
+): { ctx: Ctx; tokens: Token[]; rest: string } {
   const src = toHalfWidth(text);
   const used = new Array<boolean>(src.length).fill(false);
   const ctx: Ctx = {
@@ -443,7 +477,8 @@ function run(text: string, today: string): { ctx: Ctx; tokens: Token[]; rest: st
   };
   const tokens: Token[] = [];
 
-  for (const rule of RULES) {
+  const known = projectNameRule(projectNames);
+  for (const rule of known ? [known, ...RULES] : RULES) {
     rule.re.lastIndex = 0;
     for (let m = rule.re.exec(src); m; m = rule.re.exec(src)) {
       if (m[0].length === 0) {
@@ -476,9 +511,16 @@ function resolveDue(ctx: Ctx): Due | null {
   return ctx.time ? { date, time: ctx.time } : { date };
 }
 
-/** クイック追加の入力を解析し、タイトルと属性に分ける */
-export function parseQuickAdd(text: string, today: string): ParseResult {
-  const { ctx, tokens, rest } = run(text, today);
+/**
+ * クイック追加の入力を解析し、タイトルと属性に分ける。
+ * projectNames に既存のプロジェクト名を渡すと、空白を含む名前も「#名前」で読み取る
+ */
+export function parseQuickAdd(
+  text: string,
+  today: string,
+  projectNames: readonly string[] = [],
+): ParseResult {
+  const { ctx, tokens, rest } = run(text, today, projectNames);
   return {
     title: rest,
     due: resolveDue(ctx),
