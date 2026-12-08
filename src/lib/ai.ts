@@ -329,8 +329,7 @@ interface ModelContextTool {
 }
 
 interface ModelContext {
-  /** Chrome 151 より前は Promise を返さない */
-  registerTool: (tool: ModelContextTool) => Promise<void> | undefined;
+  registerTool: (tool: ModelContextTool, options?: { signal?: AbortSignal }) => Promise<void>;
 }
 
 const str = (description: string) => ({ type: "string", description });
@@ -487,26 +486,19 @@ function webMcpTools(): ModelContextTool[] {
   ];
 }
 
-/** WebMCP の入口。Chrome 150 より前の試験実装は navigator に置いていた */
+/** WebMCP の入口。WebMCP が無効なブラウザでは undefined */
 export function getModelContext(): ModelContext | undefined {
-  type WithMc = { modelContext?: ModelContext };
-  return (
-    (document as Document & WithMc).modelContext ?? (navigator as Navigator & WithMc).modelContext
-  );
+  return (document as Document & { modelContext?: ModelContext }).modelContext;
 }
 
 export function installAiBridge() {
   (window as unknown as { chobittask: typeof api }).chobittask = api;
   const mc = getModelContext();
-  if (!mc?.registerTool) return;
+  if (!mc) return;
   // 1 つの登録に失敗しても、残りのツールは使えるようにする
   for (const t of webMcpTools()) {
-    try {
-      Promise.resolve(mc.registerTool(t)).catch((e) =>
-        console.warn(`WebMCP へのツール登録に失敗しました: ${t.name}`, e),
-      );
-    } catch (e) {
-      console.warn(`WebMCP へのツール登録に失敗しました: ${t.name}`, e);
-    }
+    mc.registerTool(t).catch((e) =>
+      console.warn(`WebMCP へのツール登録に失敗しました: ${t.name}`, e),
+    );
   }
 }
