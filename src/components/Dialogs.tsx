@@ -84,15 +84,31 @@ export function HelpDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-const AGENT_PROMPT = `chobittask（タスク管理アプリ）のタブを開いています。ページ上の JavaScript で window.chobittask を使って操作してください。
+const JS_STEPS = `ページ上の JavaScript で window.chobittask を使ってください。
 まず await chobittask.help() を実行して使い方を確認し、
 await chobittask.listAiRequests() で私が AI に依頼したタスクを取得して、順番に対応してください。
 着手したら chobittask.start(id)、終わったら chobittask.report(id, "やったことと結果") で報告してください。`;
+
+/**
+ * ブラウザを操作できる AI に渡す指示文。
+ * WebMCP が使えるのは今は Chrome だけなので、このブラウザで有効な時だけ Chrome と WebMCP のことを書く。
+ * どの手段でタブを操作するかは AI の環境で決まるため、WebMCP が使えない AI 向けに window.chobittask の手順も残す。
+ */
+function agentPrompt(webmcp: boolean): string {
+  if (!webmcp) return `chobittask（タスク管理アプリ）のタブを開いています。${JS_STEPS}`;
+  return `Chrome で chobittask（タスク管理アプリ）のタブを開いています。このページは WebMCP（document.modelContext）でタスクを操作するツールを公開しています。
+WebMCP のツールを使える場合（Chrome DevTools MCP の list_webmcp_tools と execute_webmcp_tool など）は、それを使ってください。
+chobittask_list_ai_requests で私が AI に依頼したタスクを取得して、順番に対応してください。
+着手したら chobittask_start_ai_task、終わったら chobittask_report_ai_task でやったことと結果を報告してください。
+
+WebMCP のツールを使えない場合は、${JS_STEPS}`;
+}
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState(false);
   const webmcp = !!getModelContext();
+  const prompt = agentPrompt(webmcp);
 
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(store.getData(), null, 2)], { type: "application/json" });
@@ -128,16 +144,16 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         に依頼」に「確認」と表示されます。
       </p>
       <p>
-        <strong>ブラウザを操作できる AI</strong>（Claude in Chrome
-        など）には、このタブで次のように頼んでください。
+        <strong>ブラウザを操作できる AI</strong>（Claude in Chrome、Chrome DevTools MCP をつないだ
+        Claude Code など）には、このタブで次のように頼んでください。
       </p>
-      <div className="codebox">{AGENT_PROMPT}</div>
+      <div className="codebox">{prompt}</div>
       <div className="row" style={{ marginTop: 8 }}>
         <button
           type="button"
           className="btn"
           onClick={async () => {
-            await navigator.clipboard.writeText(AGENT_PROMPT);
+            await navigator.clipboard.writeText(prompt);
             setCopied(true);
           }}
         >
