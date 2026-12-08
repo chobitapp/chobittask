@@ -3,6 +3,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { memo, useEffect, useRef, useState } from "react";
 import { actions } from "../lib/app";
 import { diffDays, formatDue } from "../lib/date";
+import { completeWithMotion, useLeaving } from "../lib/leaving";
 import { formatRecurrence } from "../lib/recurrence";
 import type { Project, Task } from "../lib/types";
 import { DuePicker } from "./DuePicker";
@@ -39,8 +40,6 @@ interface RowProps {
   overlay?: boolean;
 }
 
-export const LEAVE_MS = 420;
-
 export const TaskRow = memo(function TaskRow({
   task,
   project,
@@ -55,7 +54,7 @@ export const TaskRow = memo(function TaskRow({
   onOpen,
   overlay,
 }: RowProps) {
-  const [leaving, setLeaving] = useState(false);
+  const leaving = useLeaving(task.id);
   const [picker, setPicker] = useState(false);
   const dateBtn = useRef<HTMLButtonElement>(null);
   const rowRef = useRef<HTMLLIElement | null>(null);
@@ -66,7 +65,7 @@ export const TaskRow = memo(function TaskRow({
   });
 
   useEffect(() => {
-    if (selected) rowRef.current?.scrollIntoView({ block: "nearest" });
+    if (selected) rowRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [selected]);
 
   const done = !!task.completedAt;
@@ -78,8 +77,7 @@ export const TaskRow = memo(function TaskRow({
       return;
     }
     // 完了の手応えを見せてから一覧から消す
-    setLeaving(true);
-    setTimeout(() => actions.complete(task.id), LEAVE_MS);
+    completeWithMotion(task.id);
   };
 
   const cls = [
@@ -105,6 +103,7 @@ export const TaskRow = memo(function TaskRow({
       className={cls}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       data-task-id={task.id}
+      data-flip={overlay ? undefined : task.id}
       onClick={() => {
         onSelect(task.id);
         onOpen(task.id);
@@ -126,7 +125,9 @@ export const TaskRow = memo(function TaskRow({
         <Icon name="check" size={12} />
       </button>
       <div className="task-body">
-        <div className="task-title">{task.title}</div>
+        <div className="task-title">
+          <span className="task-title-text">{task.title}</span>
+        </div>
         {notePreview && <div className="task-note-preview">{notePreview}</div>}
         <div className="meta">
           {task.due && (!hideDate || task.due.time) && (

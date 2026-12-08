@@ -1,23 +1,32 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { getModelContext } from "../lib/ai";
 import { actions, store } from "../lib/app";
 import { FONT_SIZES, setFontSize, useFontSize } from "../lib/prefs";
 import { parseData } from "../lib/storage";
 import { dismissToast, showToast, subscribeToasts, type Toast } from "../lib/toast";
 import { Icon } from "./Icon";
+import { FlipGroup, SlidingThumb, usePresence, withViewTransition } from "./Motion";
+
+/** 閉じる動きの長さ。styles.css の modal-out と合わせる */
+const MODAL_EXIT_MS = 180;
 
 export function Modal({
+  open,
   onClose,
   children,
   className = "",
   label,
 }: {
+  open: boolean;
   onClose: () => void;
   children: React.ReactNode;
   className?: string;
   label: string;
 }) {
+  const { mounted, state } = usePresence(open, MODAL_EXIT_MS);
   useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -26,12 +35,23 @@ export function Modal({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
+  }, [open, onClose]);
+  if (!mounted) return null;
   return (
     <>
-      <div className="backdrop" onClick={onClose} aria-hidden="true" />
-      <div className="modal-wrap" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-        <div className={`modal ${className}`} role="dialog" aria-modal="true" aria-label={label}>
+      <div className="backdrop" data-state={state} onClick={onClose} aria-hidden="true" />
+      <div
+        className="modal-wrap"
+        data-state={state}
+        onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      >
+        <div
+          className={`modal ${className}`}
+          data-state={state}
+          role="dialog"
+          aria-modal="true"
+          aria-label={label}
+        >
           {children}
         </div>
       </div>
@@ -58,9 +78,9 @@ const SHORTCUTS: [string, string][] = [
   ["閉じる", "Esc"],
 ];
 
-export function HelpDialog({ onClose }: { onClose: () => void }) {
+export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Modal onClose={onClose} className="panel" label="キーボードショートカット">
+    <Modal open={open} onClose={onClose} className="panel" label="キーボードショートカット">
       <button type="button" className="icon-btn close" aria-label="閉じる" onClick={onClose}>
         <Icon name="close" />
       </button>
@@ -106,7 +126,16 @@ chobittask_list_ai_requests で私が AI に依頼したタスクを取得して
 WebMCP のツールを使えない場合は、${JS_STEPS}`;
 }
 
-export function SettingsDialog({ onClose }: { onClose: () => void }) {
+export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Modal open={open} onClose={onClose} className="panel" label="設定と AI 連携">
+      <SettingsContent onClose={onClose} />
+    </Modal>
+  );
+}
+
+/** 開くたびに「コピーしました」などの一時的な状態を戻すため、Modal の中で作り直す */
+function SettingsContent({ onClose }: { onClose: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState(false);
   const webmcp = !!getModelContext();
@@ -134,7 +163,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal onClose={onClose} className="panel" label="設定と AI 連携">
+    <>
       <button type="button" className="icon-btn close" aria-label="閉じる" onClick={onClose}>
         <Icon name="close" />
       </button>
@@ -143,13 +172,17 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       <h3>文字の大きさ</h3>
       <p>画面全体の文字の大きさを選べます。この端末だけの設定です。</p>
       <div className="seg">
+        <SlidingThumb selector=".on" className="seg-thumb" />
         {FONT_SIZES.map((f) => (
           <button
             key={f.value}
             type="button"
             aria-pressed={fontSize === f.value}
             className={fontSize === f.value ? "on" : ""}
-            onClick={() => setFontSize(f.value)}
+            onClick={() =>
+              // 画面全体の文字が一度に変わるので、前後の画面を重ねて切り替える
+              withViewTransition(() => flushSync(() => setFontSize(f.value)))
+            }
           >
             {f.label}
           </button>
@@ -176,7 +209,12 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             setCopied(true);
           }}
         >
-          <Icon name={copied ? "check" : "copy"} size={14} />
+          <Icon
+            key={copied ? "check" : "copy"}
+            name={copied ? "check" : "copy"}
+            size={14}
+            className={copied ? "pop-in" : undefined}
+          />
           {copied ? "コピーしました" : "指示文をコピー"}
         </button>
         <a className="btn ghost" href="/llms.txt" target="_blank" rel="noreferrer">
@@ -215,17 +253,26 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           }}
         />
       </div>
-    </Modal>
+    </>
   );
 }
+
+const TOAST_ENTER: Keyframe[] = [
+  { opacity: 0, transform: "translateY(14px) scale(0.96)" },
+  { opacity: 1, transform: "none" },
+];
+const TOAST_EXIT: Keyframe[] = [
+  { opacity: 1, transform: "none" },
+  { opacity: 0, transform: "translateY(8px) scale(0.96)" },
+];
 
 export function Toasts() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   useEffect(() => subscribeToasts(setToasts), []);
   return (
-    <div className="toasts" aria-live="polite">
+    <FlipGroup className="toasts" aria-live="polite" enter={TOAST_ENTER} exit={TOAST_EXIT}>
       {toasts.map((t) => (
-        <div className="toast" key={t.id}>
+        <div className="toast" key={t.id} data-flip={t.id}>
           <span>{t.message}</span>
           {t.undoId !== undefined && (
             <button
@@ -248,6 +295,6 @@ export function Toasts() {
           </button>
         </div>
       ))}
-    </div>
+    </FlipGroup>
   );
 }

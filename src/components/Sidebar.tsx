@@ -3,6 +3,7 @@ import { actions } from "../lib/app";
 import { countForView } from "../lib/ops";
 import type { AppData, ViewId } from "../lib/types";
 import { Icon, type IconName } from "./Icon";
+import { Count, FlipGroup, SlidingThumb } from "./Motion";
 import { isComposing } from "./QuickAdd";
 
 interface Props {
@@ -62,7 +63,9 @@ export function Sidebar({
   };
 
   return (
-    <nav className={`sidebar ${collapsed ? "collapsed" : ""}`} aria-label="メニュー">
+    <FlipGroup as="nav" className={`sidebar ${collapsed ? "collapsed" : ""}`} aria-label="メニュー">
+      {/* 開いている画面の項目の下へ、ハイライトを滑らせて移す */}
+      <SlidingThumb selector=".nav-item.active" className="nav-thumb" />
       <div className="brand">
         {/* chobitmail・chobitfile と同じ形のロゴ。製品名の部分だけが製品ごとに変わる */}
         <div className="brand-logo" role="img" aria-label="chobittask">
@@ -104,10 +107,10 @@ export function Sidebar({
             <span className="nav-label">{n.label}</span>
             {alert ? (
               <span className="count alert" title="確認待ち">
-                確認 {aiReview}
+                確認 <Count value={aiReview} />
               </span>
             ) : (
-              count > 0 && <span className="count">{count}</span>
+              count > 0 && <Count className="count" value={count} />
             )}
           </button>
         );
@@ -135,17 +138,19 @@ export function Sidebar({
               type="button"
               key={p.id}
               className={`nav-item ${isActive(v) ? "active" : ""}`}
+              data-flip={`project:${p.id}`}
               onClick={() => onNavigate(v)}
             >
               <span className="dot" style={{ background: p.color }} />
               <span className="nav-label">{p.name}</span>
-              {count > 0 && <span className="count">{count}</span>}
+              {count > 0 && <Count className="count" value={count} />}
             </button>
           );
         })}
       {adding ? (
         <input
           className="side-input"
+          data-flip="new-project"
           autoFocus
           value={name}
           placeholder="プロジェクト名"
@@ -167,6 +172,7 @@ export function Sidebar({
             type="button"
             className="nav-item"
             style={{ color: "var(--text-3)" }}
+            data-flip="add-project"
             onClick={() => setAdding(true)}
           >
             <Icon name="plus" size={16} />
@@ -175,7 +181,7 @@ export function Sidebar({
         )
       )}
 
-      <div className="side-footer">
+      <div className="side-footer" data-flip="footer">
         <button type="button" className="nav-item" onClick={onSettings}>
           <Icon name="settings" size={16} />
           設定・AI 連携
@@ -190,6 +196,6 @@ export function Sidebar({
           <Icon name="keyboard" size={16} />
         </button>
       </div>
-    </nav>
+    </FlipGroup>
   );
 }

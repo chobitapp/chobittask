@@ -19,6 +19,7 @@ import { formatDayHeading } from "../lib/date";
 import type { QuickAddDefaults, Section } from "../lib/ops";
 import type { AppData, Task, ViewId } from "../lib/types";
 import { Icon } from "./Icon";
+import { Count } from "./Motion";
 import { QuickAdd } from "./QuickAdd";
 import { TaskRow } from "./TaskRow";
 
@@ -190,9 +191,12 @@ export function TaskList({
         return (
           <SectionDrop key={s.key} section={s} highlight={overSection === s.key}>
             {title && (
-              <div className={`section-head ${s.tone === "overdue" ? "overdue" : ""}`}>
+              <div
+                className={`section-head ${s.tone === "overdue" ? "overdue" : ""}`}
+                data-flip={`head:${s.key}`}
+              >
                 {title}
-                <span className="n">{s.tasks.length || ""}</span>
+                <Count className="n" value={s.tasks.length || ""} />
                 {s.key === "overdue" && view.kind === "today" && (
                   <button
                     type="button"
@@ -215,9 +219,16 @@ export function TaskList({
               s.key !== "later" &&
               (view.kind !== "ai" || s.key === "queued") &&
               (addingKey === s.key ? (
-                <QuickAdd defaults={sectionDefaults} onClose={() => setAddingKey(null)} />
+                <div data-flip={`qa:${s.key}`}>
+                  <QuickAdd defaults={sectionDefaults} onClose={() => setAddingKey(null)} />
+                </div>
               ) : (
-                <button type="button" className="add-row" onClick={() => setAddingKey(s.key)}>
+                <button
+                  type="button"
+                  className="add-row"
+                  data-flip={`add:${s.key}`}
+                  onClick={() => setAddingKey(s.key)}
+                >
                   <span className="plus">
                     <Icon name="plus" size={16} />
                   </span>

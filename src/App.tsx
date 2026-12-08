@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { HelpDialog, Modal, SettingsDialog, Toasts } from "./components/Dialogs";
 import { DuePicker } from "./components/DuePicker";
 import { Icon } from "./components/Icon";
+import { FlipGroup, Presence } from "./components/Motion";
 import { QuickAdd } from "./components/QuickAdd";
 import { Sidebar } from "./components/Sidebar";
-import { TaskDetail } from "./components/TaskDetail";
+import { DetailPanel } from "./components/TaskDetail";
 import { TaskList } from "./components/TaskList";
-import { LEAVE_MS } from "./components/TaskRow";
 import { useData, useMediaQuery, useToday, useView } from "./hooks";
 import { actions } from "./lib/app";
 import { addDays, formatDayHeading } from "./lib/date";
+import { completeWithMotion } from "./lib/leaving";
 import { PROJECT_COLORS, type QuickAddDefaults, sectionsForView } from "./lib/ops";
 import type { Priority, ViewId } from "./lib/types";
 
@@ -73,6 +74,7 @@ export function App() {
   const [dialog, setDialog] = useState<"help" | "settings" | null>(null);
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const gPending = useRef(0);
 
   const sidebarCollapsed = mobile ? !mobileNav : collapsed;
@@ -84,8 +86,16 @@ export function App() {
     if (view.kind === "project" && !project) setView({ kind: "today" }, { replace: true });
   }, [view, project, setView]);
 
+  // 画面を切り替えたら一覧の先頭から見せる。検索語の入力では変えない
+  const viewKey = view.kind === "project" ? `project:${view.projectId}` : view.kind;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 画面が切り替わった時だけ戻すため viewKey の変化を見る
+  useLayoutEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [viewKey]);
+
   const sections = useMemo(() => sectionsForView(data, view, today), [data, view, today]);
   const visible = useMemo(() => sections.flatMap((s) => s.tasks), [sections]);
+  const visibleIds = useMemo(() => visible.map((t) => t.id), [visible]);
   const openTask = openId ? data.tasks.find((t) => t.id === openId) : undefined;
 
   const defaults: QuickAddDefaults = useMemo(() => {
@@ -253,9 +263,7 @@ export function App() {
           return;
         case "e": {
           if (sel.completedAt) return actions.uncomplete(sel.id);
-          const row = document.querySelector(`[data-task-id="${sel.id}"]`);
-          row?.classList.add("leaving");
-          setTimeout(() => actions.complete(sel.id), row ? LEAVE_MS : 0);
+          completeWithMotion(sel.id);
           return;
         }
         case "1":
@@ -317,23 +325,23 @@ export function App() {
         onSettings={() => setDialog("settings")}
         onHelp={() => setDialog("help")}
       />
-      {mobile && mobileNav && (
+      <Presence show={mobile && mobileNav} ms={200}>
         <div className="backdrop" onClick={() => setMobileNav(false)} aria-hidden="true" />
-      )}
+      </Presence>
 
       <main className="main">
         <div className="topbar">
-          {sidebarCollapsed && (
+          <Presence show={sidebarCollapsed}>
             <button
               type="button"
-              className="icon-btn"
+              className="icon-btn menu-btn"
               aria-label="メニューを開く"
               title="メニュー ([)"
               onClick={toggleSidebar}
             >
               <Icon name="menu" />
             </button>
-          )}
+          </Presence>
           <span className="topbar-spacer" />
           <button
             type="button"
@@ -346,6 +354,7 @@ export function App() {
           </button>
         </div>
         <div
+          ref={scrollRef}
           className="main-scroll"
           onClick={(e) => {
             if (
@@ -357,8 +366,14 @@ export function App() {
             setOpenId(null);
           }}
         >
-          <div className="content">
-            <header className="view-header">
+          {/* 画面の切り替えでは上から順に出し、同じ画面の中の変化では各行を新しい位置へ滑らせる */}
+          <FlipGroup
+            className="content"
+            flipKey={viewKey}
+            staggerOnMount
+            flashSelector={view.kind === "search" ? undefined : ".task"}
+          >
+            <header className="view-header" data-flip="header">
               {view.kind === "project" && project ? (
                 <>
                   <button
@@ -428,6 +443,7 @@ export function App() {
             {view.kind === "search" && (
               <div
                 className="qa"
+                data-flip="search"
                 style={{ display: "flex", alignItems: "center", padding: "4px 12px", gap: 8 }}
               >
                 <Icon name="search" className="prio-4" />
@@ -465,36 +481,30 @@ export function App() {
             />
 
             {empty && !(view.kind === "search" && !view.query) && (
-              <div className="empty">
+              <div className="empty" data-flip="empty">
                 <div className="empty-art">{art}</div>
                 <h3>{emptyTitle}</h3>
                 <p>{emptyText}</p>
               </div>
             )}
-          </div>
+          </FlipGroup>
         </div>
       </main>
 
-      {openTask && (
-        <>
-          {mobile && (
-            <div className="backdrop" onClick={() => setOpenId(null)} aria-hidden="true" />
-          )}
-          <TaskDetail
-            key={openTask.id}
-            task={openTask}
-            data={data}
-            onClose={() => setOpenId(null)}
-            onStep={(dir) => {
-              const id = step(dir, openTask.id);
-              if (id) {
-                setOpenId(id);
-                setSelectedId(id);
-              }
-            }}
-          />
-        </>
-      )}
+      <DetailPanel
+        task={openTask}
+        data={data}
+        mobile={mobile}
+        order={visibleIds}
+        onClose={() => setOpenId(null)}
+        onStep={(dir) => {
+          const id = step(dir, openId);
+          if (id) {
+            setOpenId(id);
+            setSelectedId(id);
+          }
+        }}
+      />
 
       <button
         type="button"
@@ -505,13 +515,11 @@ export function App() {
         <Icon name="plus" size={26} />
       </button>
 
-      {quickOpen && (
-        <Modal onClose={() => setQuickOpen(false)} label="タスクを追加">
-          <QuickAdd defaults={defaults} onClose={() => setQuickOpen(false)} announce />
-        </Modal>
-      )}
-      {dialog === "help" && <HelpDialog onClose={() => setDialog(null)} />}
-      {dialog === "settings" && <SettingsDialog onClose={() => setDialog(null)} />}
+      <Modal open={quickOpen} onClose={() => setQuickOpen(false)} label="タスクを追加">
+        <QuickAdd defaults={defaults} onClose={() => setQuickOpen(false)} announce />
+      </Modal>
+      <HelpDialog open={dialog === "help"} onClose={() => setDialog(null)} />
+      <SettingsDialog open={dialog === "settings"} onClose={() => setDialog(null)} />
       {pickerTask && (
         <DuePicker
           due={pickerTask.due}

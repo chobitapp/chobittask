@@ -6,6 +6,7 @@ import { parseDateText } from "../lib/parse";
 import { formatRecurrence } from "../lib/recurrence";
 import type { Due, Recurrence } from "../lib/types";
 import { Icon } from "./Icon";
+import { Collapse, reducedMotion } from "./Motion";
 import { isComposing } from "./QuickAdd";
 
 interface Props {
@@ -44,15 +45,33 @@ function recurKey(r: Recurrence | null): string {
   return r.unit;
 }
 
-export function DuePicker({ due, recurrence, anchor, onChange, onClose }: Props) {
+/** 閉じる動きの長さ。styles.css の popover-out と合わせる */
+const EXIT_MS = 140;
+
+export function DuePicker({ due, recurrence, anchor, onChange, onClose: close }: Props) {
   const today = useToday();
   const [text, setText] = useState("");
   const [month, setMonth] = useState(() => {
     const d = fromDateStr(due?.date ?? today);
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
+  /** 月を送った向き。カレンダーを送った向きへ滑らせる */
+  const [monthDir, setMonthDir] = useState<0 | 1 | -1>(0);
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; origin: string } | null>(null);
+  const [closing, setClosing] = useState(false);
+
+  // 閉じる動きを見せてから親に閉じてもらう
+  const onClose = () => {
+    if (closing) return;
+    setClosing(true);
+    setTimeout(close, reducedMotion() ? 0 : EXIT_MS);
+  };
+
+  const shiftMonth = (dir: 1 | -1) => {
+    setMonthDir(dir);
+    setMonth(new Date(month.getFullYear(), month.getMonth() + dir, 1));
+  };
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -63,13 +82,16 @@ export function DuePicker({ due, recurrence, anchor, onChange, onClose }: Props)
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     if (!r || vw < 520) {
-      setPos({ top: Math.max(12, (vh - h) / 2), left: (vw - w) / 2 });
+      setPos({ top: Math.max(12, (vh - h) / 2), left: (vw - w) / 2, origin: "center" });
       return;
     }
     let top = r.bottom + 6;
-    if (top + h > vh - 12) top = Math.max(12, r.top - h - 6);
+    const above = top + h > vh - 12;
+    if (above) top = Math.max(12, r.top - h - 6);
     const left = Math.min(Math.max(12, r.left), vw - w - 12);
-    setPos({ top, left });
+    // 押したボタンの側から広がって見えるようにする
+    const ox = Math.min(Math.max(r.left + r.width / 2 - left, 0), w);
+    setPos({ top, left, origin: `${ox}px ${above ? "100%" : "0"}` });
   }, [anchor]);
 
   const parsed = text ? parseDateText(text, today) : null;
@@ -107,13 +129,22 @@ export function DuePicker({ due, recurrence, anchor, onChange, onClose }: Props)
   // 行の transform の影響で position: fixed がずれないよう body 直下に描画する
   return createPortal(
     <>
-      <div className="popover-backdrop" onMouseDown={onClose} />
+      <div
+        className="popover-backdrop"
+        data-state={closing ? "closing" : "open"}
+        onMouseDown={onClose}
+      />
       <div
         ref={ref}
         className="popover"
         role="dialog"
         aria-label="期日を選ぶ"
-        style={pos ? { top: pos.top, left: pos.left } : { opacity: 0 }}
+        data-state={closing ? "closing" : "open"}
+        style={
+          pos
+            ? { top: pos.top, left: pos.left, transformOrigin: pos.origin }
+            : { opacity: 0, animation: "none" }
+        }
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.stopPropagation();
@@ -135,7 +166,7 @@ export function DuePicker({ due, recurrence, anchor, onChange, onClose }: Props)
             }
           }}
         />
-        {text && (
+        <Collapse show={!!text}>
           <div className="dp-preview">
             {parsed
               ? `${formatDue(parsed.due.date, today, parsed.due.time)}${
@@ -143,7 +174,7 @@ export function DuePicker({ due, recurrence, anchor, onChange, onClose }: Props)
                 }（Enter で決定）`
               : "日付として読み取れません"}
           </div>
-        )}
+        </Collapse>
         <div className="dp-quick">
           {quick.map((q) => (
             <button type="button" key={q.label} onClick={() => pick(q.date)}>
@@ -164,14 +195,14 @@ export function DuePicker({ due, recurrence, anchor, onChange, onClose }: Props)
         </div>
         <div className="cal">
           <div className="cal-head">
-            <span>
+            <span key={first} className="cal-month" data-dir={monthDir}>
               {month.getFullYear()}年{month.getMonth() + 1}月
             </span>
             <button
               type="button"
               className="icon-btn"
               aria-label="前の月"
-              onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+              onClick={() => shiftMonth(-1)}
             >
               <Icon name="chevronLeft" size={16} />
             </button>
@@ -179,7 +210,7 @@ export function DuePicker({ due, recurrence, anchor, onChange, onClose }: Props)
               type="button"
               className="icon-btn"
               aria-label="次の月"
-              onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+              onClick={() => shiftMonth(1)}
             >
               <Icon name="chevron" size={16} />
             </button>
@@ -190,6 +221,9 @@ export function DuePicker({ due, recurrence, anchor, onChange, onClose }: Props)
                 {w}
               </div>
             ))}
+          </div>
+          {/* 月ごとに作り直し、送った向きから滑り込ませる */}
+          <div key={first} className="cal-grid cal-days" data-dir={monthDir}>
             {trimmed.map((d) => {
               const dt = fromDateStr(d);
               const inMonth = dt.getMonth() === month.getMonth();

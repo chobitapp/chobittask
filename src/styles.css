@@ -194,7 +194,10 @@ kbd {
   padding: 12px 10px;
   gap: 2px;
   overflow-y: auto;
-  transition: margin-left 0.25s var(--ease);
+  /* 選択中の項目の下へ滑らせるハイライト（.nav-thumb）と、消える項目の置き直しの基準にする */
+  position: relative;
+  isolation: isolate;
+  transition: margin-left 0.3s var(--ease);
 }
 
 .sidebar.collapsed {
@@ -216,6 +219,8 @@ kbd {
 }
 
 .content {
+  /* 消える行を置き直す基準にする */
+  position: relative;
   max-width: calc(760px + var(--fs-step) * 20);
   margin: 0 auto;
   padding: 8px 32px 120px;
@@ -253,13 +258,175 @@ kbd {
   inset: 0;
   background: rgba(0, 0, 0, 0.32);
   z-index: 40;
-  animation: fade-in 0.18s ease;
+  animation: fade-in 0.22s ease;
+}
+
+.backdrop[data-state="closing"] {
+  animation: fade-out 0.2s ease forwards;
+  pointer-events: none;
 }
 
 @keyframes fade-in {
   from {
     opacity: 0;
   }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* サイドバーを閉じた時に出るメニューボタン */
+.menu-btn {
+  animation: pop-in 0.24s var(--ease);
+}
+
+.menu-btn[data-state="closing"] {
+  animation: pop-out 0.16s var(--ease) forwards;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.pop-in {
+  animation: pop-in 0.3s var(--ease);
+}
+
+/* ---------------------------------------------------------------- 動きの共通部品 */
+
+/*
+ * 押せる要素は、色や背景の変化を一瞬で切り替えずに短くつなぐ。
+ * 押した瞬間には少し沈ませて、押した手応えを返す。
+ */
+.icon-btn,
+.nav-item,
+.btn,
+.chip,
+.link-btn,
+.prop-btn,
+.select,
+.seg button,
+.prio-btns button,
+.dp-quick button,
+.cal-grid button,
+.suggest button,
+.toast button,
+.add-row {
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease,
+    box-shadow 0.16s ease,
+    opacity 0.16s ease,
+    transform 0.16s var(--ease);
+}
+
+.icon-btn:active,
+.btn:active:not(:disabled),
+.chip:is(button):active,
+.prio-btns button:active,
+.seg button:active,
+.cal-grid button:active,
+.toast button:active {
+  transform: scale(0.94);
+}
+
+.nav-item:active,
+.dp-quick button:active,
+.suggest button:active {
+  transform: scale(0.985);
+}
+
+/* SlidingThumb が置く、選択中の項目の下を滑る板。最初の位置決めでは滑らせない */
+.thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.thumb[data-ready] {
+  transition:
+    transform 0.34s var(--ease),
+    width 0.34s var(--ease),
+    height 0.34s var(--ease),
+    opacity 0.2s ease;
+}
+
+/* Collapse: 高さを 0 から伸ばして出し、縮めて消す */
+.collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  overflow: hidden;
+  animation: collapse-in 0.26s var(--ease);
+}
+
+.collapse-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.collapse[data-state="closing"] {
+  animation: collapse-out 0.22s var(--ease) forwards;
+  pointer-events: none;
+}
+
+@keyframes collapse-in {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@keyframes collapse-out {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+/* FlipGroup が消える動きのために置き直した要素。中の要素の動きを最初から再生させない */
+/* biome-ignore-start lint/complexity/noImportantStyles: 置き直した要素の中で、元の CSS の動きが再生されるのを確実に止める */
+.flip-ghost,
+.flip-ghost * {
+  animation: none !important;
+  transition: none !important;
+  pointer-events: none !important;
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: 同上 */
+
+/* 追加したタスクが一覧のどこに入ったかを、背景を一瞬光らせて示す */
+.task.flash {
+  animation: flash 1.4s ease-out;
+}
+
+@keyframes flash {
+  0%,
+  25% {
+    background-color: var(--brand-soft);
+  }
+}
+
+/* 文字の大きさの変更など、画面全体が一度に変わる時の重ね合わせ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.32s;
+  animation-timing-function: var(--ease);
 }
 
 /* ---------------------------------------------------------------- サイドバー */
@@ -328,13 +495,19 @@ kbd {
   background: var(--bg-hover);
 }
 
+/* 選択中の背景は .nav-thumb が項目の間を滑って描く */
 .nav-item.active {
-  background: var(--bg-active);
   color: var(--text);
   font-weight: 600;
 }
 
+.nav-thumb {
+  background: var(--bg-active);
+  border-radius: var(--radius-sm);
+}
+
 .nav-item .count {
+  display: inline-block;
   margin-left: auto;
   font-size: calc(12px + var(--fs-step));
   color: var(--text-3);
@@ -391,9 +564,11 @@ kbd {
   border-radius: 50%;
   flex: none;
   margin: 0 4px;
+  transition: background-color 0.25s ease;
 }
 
 .side-input {
+  flex: none;
   width: 100%;
   padding: 6px 8px;
   border: 1px solid var(--accent);
@@ -453,11 +628,14 @@ kbd {
 .section {
   margin-top: 18px;
   border-radius: var(--radius);
-  transition: background 0.15s;
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .section.drop-target {
   background: var(--accent-soft);
+  box-shadow: 0 0 0 4px var(--accent-soft);
 }
 
 .section-head {
@@ -471,6 +649,7 @@ kbd {
 }
 
 .section-head .n {
+  display: inline-block;
   color: var(--text-3);
   font-weight: 400;
 }
@@ -513,7 +692,10 @@ kbd {
   cursor: pointer;
   background: var(--bg);
   touch-action: manipulation;
-  transition: background 0.12s;
+  transition:
+    background-color 0.16s ease,
+    border-radius 0.16s ease,
+    opacity 0.2s ease;
 }
 
 .task:hover {
@@ -540,20 +722,21 @@ kbd {
   cursor: grabbing;
 }
 
+/* 完了: チェックが付き、取り消し線が引かれてから、右へ流れて消える。長さは lib/leaving.ts の LEAVE_MS */
 .task.leaving {
-  animation: leave 0.42s var(--ease) forwards;
+  animation: leave 0.52s var(--ease) forwards;
   pointer-events: none;
 }
 
 @keyframes leave {
   0%,
-  40% {
+  55% {
     opacity: 1;
     transform: none;
   }
   100% {
     opacity: 0;
-    transform: translateX(12px);
+    transform: translateX(16px);
   }
 }
 
@@ -566,6 +749,7 @@ kbd {
   cursor: grab;
   touch-action: none;
   padding: 2px;
+  transition: opacity 0.16s ease;
 }
 
 .task:hover .grip {
@@ -587,10 +771,42 @@ kbd {
   color: transparent;
   background: color-mix(in srgb, var(--c) 0%, transparent);
   transition:
-    background 0.15s,
-    color 0.15s,
-    transform 0.15s;
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.15s ease,
+    transform 0.15s var(--ease);
   position: relative;
+}
+
+.check:active {
+  transform: scale(0.88);
+}
+
+/* 完了にした瞬間、チェックの丸から輪が広がって消える */
+.check::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 2px solid var(--c);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.task.leaving .check::after,
+.check.burst::after {
+  animation: ring 0.55s var(--ease);
+}
+
+@keyframes ring {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.1);
+  }
 }
 
 .check::before {
@@ -624,7 +840,11 @@ kbd {
 .task.leaving .check {
   background: var(--c);
   color: white;
-  animation: pop 0.3s var(--ease);
+}
+
+.task.leaving .check,
+.check.burst {
+  animation: pop 0.34s var(--ease);
 }
 
 .check.p4.checked,
@@ -652,6 +872,25 @@ kbd {
 .task.done .task-title {
   color: var(--text-3);
   text-decoration: line-through;
+}
+
+/* 完了の時に左から引く取り消し線。複数行のタイトルでは各行に引く */
+.task-title-text {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0 1.5px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: color 0.3s ease;
+}
+
+.task.leaving .task-title-text {
+  color: var(--text-3);
+  animation: strike 0.3s var(--ease) 0.08s forwards;
+}
+
+@keyframes strike {
+  to {
+    background-size: 100% 1.5px;
+  }
 }
 
 .task-note-preview {
@@ -682,6 +921,7 @@ kbd {
   align-items: center;
   gap: 3px;
   white-space: nowrap;
+  transition: color 0.25s ease;
 }
 
 .meta-item.due-today {
@@ -712,6 +952,9 @@ kbd {
   font-weight: 600;
   font-size: calc(11.5px + var(--fs-step));
   line-height: calc(19px + var(--fs-step));
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
 }
 
 .ai-badge.review {
@@ -724,6 +967,7 @@ kbd {
   gap: 2px;
   opacity: 0;
   margin: -4px 0;
+  transition: opacity 0.16s ease;
 }
 
 .task:hover .task-actions,
@@ -799,8 +1043,8 @@ kbd {
   background: var(--bg-elev);
   margin: 8px 0;
   transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .qa:focus-within {
@@ -864,6 +1108,7 @@ kbd {
 }
 
 .qa-chips {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -982,6 +1227,13 @@ button.chip:hover {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+  transform-origin: 20px 0;
+  animation: rise 0.16s var(--ease);
+}
+
+.suggest[data-state="closing"] {
+  animation: sink 0.12s var(--ease) forwards;
+  pointer-events: none;
 }
 
 .suggest button {
@@ -1017,9 +1269,31 @@ button.chip:hover {
   background: var(--bg-elev);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
-  animation: rise 0.2s var(--ease);
+  animation: modal-in 0.26s var(--ease);
   max-height: 76vh;
   overflow: auto;
+}
+
+.modal[data-state="closing"] {
+  animation: modal-out 0.18s var(--ease) forwards;
+}
+
+.modal-wrap[data-state="closing"] {
+  pointer-events: none;
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+
+@keyframes modal-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
 }
 
 .modal .qa {
@@ -1062,6 +1336,13 @@ button.chip:hover {
   }
 }
 
+@keyframes sink {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+
 .shortcuts {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1100,22 +1381,76 @@ button.chip:hover {
 
 /* ---------------------------------------------------------------- 詳細 */
 
+/*
+ * 広い画面では一覧の横に並べ、幅を 0 から伸ばして開く。中身は右端に寄せた固定幅にして、
+ * 幅が伸びる間は右から滑り出て見え、一覧は少しずつ狭まる。
+ */
 .detail {
   width: var(--detail-w);
   flex: none;
   border-left: 1px solid var(--border);
   background: var(--bg);
   display: flex;
-  flex-direction: column;
+  justify-content: flex-end;
   overflow: hidden;
-  animation: slide-in 0.22s var(--ease);
+  animation: detail-open 0.32s var(--ease);
 }
 
-@keyframes slide-in {
+.detail[data-state="closing"] {
+  animation: detail-close 0.26s var(--ease) forwards;
+  pointer-events: none;
+}
+
+@keyframes detail-open {
+  from {
+    width: 0;
+  }
+}
+
+@keyframes detail-close {
+  to {
+    width: 0;
+  }
+}
+
+.detail-inner {
+  width: var(--detail-w);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* j / k で別のタスクへ送った時、送った向きから中身を差し替える */
+.detail-inner[data-swap="down"] {
+  animation: swap-down 0.26s var(--ease);
+}
+
+.detail-inner[data-swap="up"] {
+  animation: swap-up 0.26s var(--ease);
+}
+
+.detail-inner[data-swap="fade"] {
+  animation: fade-in 0.2s ease;
+}
+
+@keyframes swap-down {
   from {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translateY(14px);
   }
+}
+
+@keyframes swap-up {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+/* スマホのシートで、下へ引いて閉じられることを示すつまみ */
+.sheet-handle {
+  display: none;
 }
 
 .detail-head {
@@ -1236,11 +1571,20 @@ button.chip:hover {
 }
 
 .seg {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   padding: 2px;
   border-radius: 8px;
   background: var(--bg-hover);
   gap: 2px;
+}
+
+/* 選んだ項目の白い板は .seg-thumb が滑って描く */
+.seg-thumb {
+  background: var(--bg-elev);
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 
 .seg button {
@@ -1254,9 +1598,7 @@ button.chip:hover {
 }
 
 .seg button.on {
-  background: var(--bg-elev);
   color: var(--text);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
   font-weight: 600;
 }
 
@@ -1265,8 +1607,15 @@ button.chip:hover {
 }
 
 .prio-btns {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   gap: 2px;
+}
+
+.prio-thumb {
+  background: var(--bg-active);
+  border-radius: var(--radius-sm);
 }
 
 .prio-btns button {
@@ -1279,10 +1628,6 @@ button.chip:hover {
 
 .prio-btns button:hover {
   background: var(--bg-hover);
-}
-
-.prio-btns button.on {
-  background: var(--bg-active);
 }
 
 .prio-1 {
@@ -1312,6 +1657,10 @@ button.chip:hover {
 
 .ai-box .row {
   margin-top: 8px;
+}
+
+.comments {
+  position: relative;
 }
 
 .comments h4 {
@@ -1384,10 +1733,14 @@ button.chip:hover {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   padding: 8px 10px;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .comment-form:focus-within {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 .comment-form textarea {
@@ -1424,14 +1777,37 @@ button.chip:hover {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
-  animation: rise 0.16s var(--ease);
+  animation: popover-in 0.2s var(--ease);
   overflow: hidden;
+}
+
+.popover[data-state="closing"] {
+  animation: popover-out 0.14s var(--ease) forwards;
+  pointer-events: none;
+}
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes popover-out {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
 }
 
 .popover-backdrop {
   position: fixed;
   inset: 0;
   z-index: 59;
+}
+
+.popover-backdrop[data-state="closing"] {
+  pointer-events: none;
 }
 
 .dp-input {
@@ -1477,6 +1853,7 @@ button.chip:hover {
 
 .cal {
   padding: 8px 10px;
+  overflow: hidden;
 }
 
 .cal-head {
@@ -1494,6 +1871,31 @@ button.chip:hover {
 
 .cal-head span {
   flex: 1;
+}
+
+/* 月を送った向きから、月名と日付を滑り込ませる */
+.cal-month[data-dir="1"],
+.cal-days[data-dir="1"] {
+  animation: cal-next 0.24s var(--ease);
+}
+
+.cal-month[data-dir="-1"],
+.cal-days[data-dir="-1"] {
+  animation: cal-prev 0.24s var(--ease);
+}
+
+@keyframes cal-next {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes cal-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
 }
 
 .cal-grid {
@@ -1580,7 +1982,6 @@ button.chip:hover {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   font-size: calc(13.5px + var(--fs-step));
-  animation: rise 0.2s var(--ease);
   max-width: calc(100vw - 32px);
 }
 
@@ -1619,10 +2020,11 @@ button.chip:hover {
 }
 
 .fab:active {
-  transform: scale(0.94);
+  transform: scale(0.9);
 }
 
 @media (max-width: 1100px) {
+  /* 一覧に重ねる引き出しにして、右から滑り込ませる */
   .detail {
     position: fixed;
     top: 0;
@@ -1630,6 +2032,27 @@ button.chip:hover {
     bottom: 0;
     z-index: 45;
     box-shadow: var(--shadow);
+    animation: drawer-in 0.32s var(--ease);
+  }
+
+  .detail[data-state="closing"] {
+    animation: drawer-out 0.26s var(--ease) forwards;
+  }
+
+  .detail-inner {
+    width: 100%;
+  }
+
+  @keyframes drawer-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+
+  @keyframes drawer-out {
+    to {
+      transform: translateX(100%);
+    }
   }
 }
 
@@ -1649,6 +2072,7 @@ button.chip:hover {
 
   .sidebar.collapsed {
     margin-left: calc(-1 * min(84vw, 320px) - 20px);
+    box-shadow: none;
   }
 
   .content {
@@ -1672,6 +2096,7 @@ button.chip:hover {
     padding: 12px 4px;
   }
 
+  /* 下から上がるシート。見出しをつかんで下へ引くと閉じる（--drag-y は離した位置） */
   .detail {
     width: 100%;
     left: 0;
@@ -1679,13 +2104,44 @@ button.chip:hover {
     height: 92dvh;
     border-left: 0;
     border-radius: 16px 16px 0 0;
-    animation: sheet-up 0.28s var(--ease);
+    animation: sheet-up 0.36s var(--ease);
+    transition: transform 0.3s var(--ease);
+  }
+
+  .detail[data-state="closing"] {
+    animation: sheet-down 0.26s var(--ease) forwards;
+  }
+
+  .detail-head {
+    position: relative;
+    touch-action: none;
+    padding-top: 18px;
+  }
+
+  .sheet-handle {
+    display: block;
+    position: absolute;
+    top: 7px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 2px;
+    background: var(--border-strong);
   }
 
   @keyframes sheet-up {
     from {
-      transform: translateY(40%);
-      opacity: 0;
+      transform: translateY(100%);
+    }
+  }
+
+  @keyframes sheet-down {
+    from {
+      transform: translateY(var(--drag-y, 0));
+    }
+    to {
+      transform: translateY(100%);
     }
   }
 
@@ -1698,6 +2154,11 @@ button.chip:hover {
     border-radius: 16px 16px 0 0;
     max-height: 88dvh;
     padding-bottom: env(safe-area-inset-bottom);
+    animation: sheet-up 0.32s var(--ease);
+  }
+
+  .modal[data-state="closing"] {
+    animation: sheet-down 0.22s var(--ease) forwards;
   }
 
   .shortcuts {

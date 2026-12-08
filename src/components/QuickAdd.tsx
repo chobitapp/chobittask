@@ -8,6 +8,7 @@ import { parseQuickAdd } from "../lib/parse";
 import { formatRecurrence } from "../lib/recurrence";
 import { showToast } from "../lib/toast";
 import { Icon } from "./Icon";
+import { FlipGroup, Presence } from "./Motion";
 
 interface Props {
   defaults: QuickAddDefaults;
@@ -33,6 +34,15 @@ function matchesHashQuery(name: string, query: string): boolean {
   if (q.endsWith(" ")) return false;
   return normalizeName(name).startsWith(q);
 }
+
+const CHIP_ENTER: Keyframe[] = [
+  { opacity: 0, transform: "scale(0.8)" },
+  { opacity: 1, transform: "none" },
+];
+const CHIP_EXIT: Keyframe[] = [
+  { opacity: 1, transform: "none" },
+  { opacity: 0, transform: "scale(0.8)" },
+];
 
 /** IME で変換中の Enter を確定操作として扱わないための判定 */
 export const isComposing = (e: KeyboardEvent) => e.nativeEvent.isComposing || e.keyCode === 229;
@@ -173,7 +183,7 @@ export function QuickAdd({ defaults, onClose, announce }: Props) {
           onScroll={syncScroll}
           onKeyDown={onKeyDown}
         />
-        {suggestions.length > 0 && (
+        <Presence show={suggestions.length > 0} ms={120}>
           <div className="suggest" role="listbox">
             {suggestions.map((p, i) => (
               <button
@@ -192,11 +202,12 @@ export function QuickAdd({ defaults, onClose, announce }: Props) {
               </button>
             ))}
           </div>
-        )}
+        </Presence>
       </div>
-      <div className="qa-chips">
+      {/* 解釈した語句が増減した時に、他のチップを横へ滑らせる */}
+      <FlipGroup className="qa-chips" axis="both" enter={CHIP_ENTER} exit={CHIP_EXIT}>
         {due && (
-          <span className={`chip ${parsed.due ? "on" : ""}`}>
+          <span className={`chip ${parsed.due ? "on" : ""}`} data-flip="due">
             <Icon name="today" size={14} />
             {formatDue(due.date, today, due.time)}
             {parsed.recurrence && (
@@ -208,7 +219,7 @@ export function QuickAdd({ defaults, onClose, announce }: Props) {
           </span>
         )}
         {(projectName || defaultProject) && (
-          <span className={`chip ${projectName ? "on" : ""}`}>
+          <span className={`chip ${projectName ? "on" : ""}`} data-flip="project">
             <Icon name="hash" size={13} />
             {projectName
               ? existingProject
@@ -218,18 +229,25 @@ export function QuickAdd({ defaults, onClose, announce }: Props) {
           </span>
         )}
         {parsed.priority && parsed.priority < 4 && (
-          <span className={`chip on p${parsed.priority}`}>
+          <span className={`chip on p${parsed.priority}`} data-flip="priority">
             <Icon name="flag" size={13} />P{parsed.priority}
           </span>
         )}
-        <button type="button" className={`chip ai ${isAi ? "on" : ""}`} onClick={toggleAi}>
+        <button
+          type="button"
+          className={`chip ai ${isAi ? "on" : ""}`}
+          data-flip="ai"
+          onClick={toggleAi}
+        >
           <Icon name="ai" size={14} />
           {isAi ? "AI に依頼" : "AI に依頼する"}
         </button>
         {!text && (
-          <span className="qa-hint">日付・#プロジェクト・p1〜p4・@ai を文中に書けます</span>
+          <span className="qa-hint" data-flip="hint">
+            日付・#プロジェクト・p1〜p4・@ai を文中に書けます
+          </span>
         )}
-      </div>
+      </FlipGroup>
       <div className="qa-foot">
         <span className="qa-hint">
           <kbd>Enter</kbd> で追加・続けて入力できます

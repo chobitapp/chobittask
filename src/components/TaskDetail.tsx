@@ -4,13 +4,15 @@ import { getModelContext } from "../lib/ai";
 import { buildTaskPrompt } from "../lib/ai-prompt";
 import { actions } from "../lib/app";
 import { formatDue } from "../lib/date";
+import { completeWithMotion, useLeaving } from "../lib/leaving";
 import { formatRecurrence } from "../lib/recurrence";
 import { showToast } from "../lib/toast";
 import type { AiStatus, AppData, Priority, Task } from "../lib/types";
 import { DuePicker } from "./DuePicker";
 import { Icon } from "./Icon";
+import { Collapse, FlipGroup, SlidingThumb, usePresence } from "./Motion";
 import { isComposing } from "./QuickAdd";
-import { AI_STATUS_LABEL, LEAVE_MS } from "./TaskRow";
+import { AI_STATUS_LABEL } from "./TaskRow";
 
 interface Props {
   task: Task;
@@ -19,19 +21,132 @@ interface Props {
   onStep: (dir: 1 | -1) => void;
 }
 
+/** 閉じる動きの長さ。styles.css の detail-close などと合わせる */
+const DETAIL_EXIT_MS = 260;
+/** スマホのシートをこれ以上下へ引いて離したら閉じる */
+const DISMISS_PX = 110;
+
+type Swap = "up" | "down" | "fade" | undefined;
+
+/**
+ * 詳細パネルの外枠。開閉の動きと、別のタスクへ切り替えた時の中身の入れ替えを受け持つ。
+ * 中身はタスクごとに作り直すが、外枠は残すので、j/k で送るたびにパネルが開き直して見えることはない。
+ */
+export function DetailPanel({
+  task,
+  data,
+  mobile,
+  order,
+  onClose,
+  onStep,
+}: {
+  task: Task | undefined;
+  data: AppData;
+  mobile: boolean;
+  /** 一覧に並んでいる順のタスク ID。前後どちらへ送ったかで中身を滑らせる向きを決める */
+  order: string[];
+  onClose: () => void;
+  onStep: (dir: 1 | -1) => void;
+}) {
+  const { mounted, state } = usePresence(!!task, DETAIL_EXIT_MS);
+  // 閉じる動きの間は、閉じる直前のタスクを描き続ける
+  const last = useRef(task);
+  if (task) last.current = task;
+  const shown = task ?? last.current;
+
+  const prev = useRef<string | null>(null);
+  const swap = useRef<Swap>(undefined);
+  if (!mounted) prev.current = null;
+  else if (shown && shown.id !== prev.current) {
+    if (prev.current) {
+      const a = order.indexOf(prev.current);
+      const b = order.indexOf(shown.id);
+      swap.current = a < 0 || b < 0 ? "fade" : b > a ? "down" : "up";
+    } else swap.current = undefined;
+    prev.current = shown.id;
+  }
+
+  const asideRef = useRef<HTMLElement>(null);
+  const drag = useRef<{ y0: number; t0: number; dy: number } | null>(null);
+
+  if (!mounted || !shown) return null;
+
+  // スマホのシートは見出しをつかんで下へ引くと閉じられる
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (!mobile || (e.target as Element).closest("button")) return;
+    drag.current = { y0: e.clientY, t0: performance.now(), dy: 0 };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (asideRef.current) asideRef.current.style.transition = "none";
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    const el = asideRef.current;
+    if (!d || !el) return;
+    // 上へは引けないが、少しだけ抵抗を付けて動かす
+    const raw = e.clientY - d.y0;
+    d.dy = raw > 0 ? raw : raw / 6;
+    el.style.transform = `translateY(${d.dy}px)`;
+  };
+  const onPointerUp = () => {
+    const d = drag.current;
+    const el = asideRef.current;
+    drag.current = null;
+    if (!d || !el) return;
+    const velocity = d.dy / Math.max(1, performance.now() - d.t0);
+    el.style.transition = "";
+    if (d.dy > DISMISS_PX || (d.dy > 30 && velocity > 0.6)) {
+      // 閉じる動きを、指を離した位置から始める
+      el.style.setProperty("--drag-y", `${d.dy}px`);
+      el.style.transform = "";
+      onClose();
+    } else {
+      el.style.transform = "";
+    }
+  };
+
+  return (
+    <>
+      {mobile && (
+        <div className="backdrop" data-state={state} onClick={onClose} aria-hidden="true" />
+      )}
+      <aside
+        ref={asideRef}
+        className="detail"
+        data-state={state}
+        aria-label="タスクの詳細"
+        onPointerDown={(e) => {
+          if ((e.target as Element).closest(".detail-head")) onPointerDown(e);
+        }}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        <TaskDetail
+          key={shown.id}
+          task={shown}
+          data={data}
+          swap={swap.current}
+          onClose={onClose}
+          onStep={onStep}
+        />
+      </aside>
+    </>
+  );
+}
+
 const fmtDateTime = (iso: string) => {
   const d = new Date(iso);
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-export function TaskDetail({ task, data, onClose, onStep }: Props) {
+function TaskDetail({ task, data, swap, onClose, onStep }: Props & { swap: Swap }) {
   const today = useToday();
   const [title, setTitle] = useState(task.title);
   const [note, setNote] = useState(task.note);
   const [picker, setPicker] = useState(false);
   const [comment, setComment] = useState("");
   const [asAi, setAsAi] = useState(false);
-  const [leaving, setLeaving] = useState(false);
+  const leaving = useLeaving(task.id);
   const dueBtn = useRef<HTMLButtonElement>(null);
   const commentRef = useRef<HTMLTextAreaElement>(null);
   const noteTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -43,11 +158,6 @@ export function TaskDetail({ task, data, onClose, onStep }: Props) {
   useEffect(() => {
     setNote(task.note);
   }, [task.note]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 別のタスクを開いた時に一時的な状態を捨てるため task.id の変化だけを見る
-  useEffect(() => {
-    setLeaving(false);
-    setComment("");
-  }, [task.id]);
 
   const project = data.projects.find((p) => p.id === task.projectId);
   const done = !!task.completedAt;
@@ -65,8 +175,7 @@ export function TaskDetail({ task, data, onClose, onStep }: Props) {
 
   const complete = () => {
     if (done) return actions.uncomplete(task.id);
-    setLeaving(true);
-    setTimeout(() => actions.complete(task.id), LEAVE_MS);
+    completeWithMotion(task.id);
   };
 
   const postComment = () => {
@@ -88,8 +197,9 @@ export function TaskDetail({ task, data, onClose, onStep }: Props) {
   const setAiStatus = (s: AiStatus) => actions.update(task.id, { aiStatus: s }, "AI の状態の変更");
 
   return (
-    <aside className="detail" aria-label="タスクの詳細">
+    <div className="detail-inner" data-swap={swap}>
       <div className="detail-head">
+        <span className="sheet-handle" aria-hidden="true" />
         <span className="crumb">
           {project ? (
             <>
@@ -135,7 +245,7 @@ export function TaskDetail({ task, data, onClose, onStep }: Props) {
         <div className="detail-title-row">
           <button
             type="button"
-            className={`check p${task.priority} ${done || leaving ? "checked" : ""}`}
+            className={`check p${task.priority} ${done || leaving ? "checked" : ""} ${leaving ? "burst" : ""}`}
             aria-label={done ? "未完了に戻す" : "完了にする"}
             onClick={complete}
           >
@@ -220,6 +330,7 @@ export function TaskDetail({ task, data, onClose, onStep }: Props) {
 
           <span className="prop-label">優先度</span>
           <span className="prio-btns">
+            <SlidingThumb selector=".on" className="prio-thumb" />
             {([1, 2, 3, 4] as Priority[]).map((p) => (
               <button
                 type="button"
@@ -238,6 +349,7 @@ export function TaskDetail({ task, data, onClose, onStep }: Props) {
           <span className="prop-label">担当</span>
           <span>
             <span className="seg">
+              <SlidingThumb selector=".on" className="seg-thumb" />
               <button
                 type="button"
                 className={task.assignee === "me" ? "on" : ""}
@@ -258,10 +370,10 @@ export function TaskDetail({ task, data, onClose, onStep }: Props) {
           </span>
         </div>
 
-        {task.assignee === "ai" && task.aiStatus && (
+        <Collapse show={task.assignee === "ai" && !!task.aiStatus}>
           <div className="ai-box">
             <div>
-              <strong>AI に依頼中</strong>・{AI_STATUS_LABEL[task.aiStatus]}
+              <strong>AI に依頼中</strong>・{task.aiStatus && AI_STATUS_LABEL[task.aiStatus]}
             </div>
             <div style={{ marginTop: 4, color: "var(--text-2)" }}>
               {task.aiStatus === "review"
@@ -288,6 +400,7 @@ export function TaskDetail({ task, data, onClose, onStep }: Props) {
                 </>
               ) : (
                 <span className="seg">
+                  <SlidingThumb selector=".on" className="seg-thumb" />
                   {(["queued", "working", "review"] as AiStatus[]).map((s) => (
                     <button
                       type="button"
@@ -306,16 +419,17 @@ export function TaskDetail({ task, data, onClose, onStep }: Props) {
               </button>
             </div>
           </div>
-        )}
+        </Collapse>
 
-        <div className="comments">
+        {/* コメントの追加・削除で、増えた分を出し、後ろを滑らせる */}
+        <FlipGroup className="comments">
           <h4>
             <Icon name="comment" size={15} />
             やりとり
             {task.comments.length > 0 && <span className="view-sub">{task.comments.length}</span>}
           </h4>
           {task.comments.map((c) => (
-            <div className="comment" key={c.id}>
+            <div className="comment" key={c.id} data-flip={c.id}>
               <span className={`avatar ${c.author === "ai" ? "ai" : ""}`}>
                 <Icon name={c.author === "ai" ? "ai" : "user"} size={14} />
               </span>
@@ -336,7 +450,7 @@ export function TaskDetail({ task, data, onClose, onStep }: Props) {
               </div>
             </div>
           ))}
-          <div className="comment-form">
+          <div className="comment-form" data-flip="form">
             <textarea
               ref={commentRef}
               value={comment}
@@ -377,7 +491,7 @@ export function TaskDetail({ task, data, onClose, onStep }: Props) {
               </button>
             </div>
           </div>
-        </div>
+        </FlipGroup>
 
         <div className="detail-foot">
           <span>作成 {fmtDateTime(task.createdAt)}</span>
@@ -405,6 +519,6 @@ export function TaskDetail({ task, data, onClose, onStep }: Props) {
           onClose={() => setPicker(false)}
         />
       )}
-    </aside>
+    </div>
   );
 }
