@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useToday } from "../hooks";
+import { getModelContext } from "../lib/ai";
 import { buildTaskPrompt } from "../lib/ai-prompt";
 import { actions } from "../lib/app";
 import { formatDue } from "../lib/date";
@@ -78,7 +79,7 @@ export function TaskDetail({ task, data, onClose, onStep }: Props) {
   };
 
   const copyPrompt = async () => {
-    await navigator.clipboard.writeText(buildTaskPrompt(task, project));
+    await navigator.clipboard.writeText(buildTaskPrompt(task, project, !!getModelContext()));
     showToast("AI への依頼文をコピーしました");
   };
 
