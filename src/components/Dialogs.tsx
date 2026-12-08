@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getModelContext } from "../lib/ai";
 import { actions, store } from "../lib/app";
+import { FONT_SIZES, setFontSize, useFontSize } from "../lib/prefs";
 import { parseData } from "../lib/storage";
 import { dismissToast, showToast, subscribeToasts, type Toast } from "../lib/toast";
 import { Icon } from "./Icon";
@@ -109,6 +110,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   const webmcp = !!getModelContext();
   const prompt = agentPrompt(webmcp);
+  const fontSize = useFontSize();
 
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(store.getData(), null, 2)], { type: "application/json" });
@@ -136,6 +138,22 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         <Icon name="close" />
       </button>
       <h2>設定・AI 連携</h2>
+
+      <h3>文字の大きさ</h3>
+      <p>タスクの一覧・追加欄・詳細の文字の大きさを選べます。この端末だけの設定です。</p>
+      <div className="seg">
+        {FONT_SIZES.map((f) => (
+          <button
+            key={f.value}
+            type="button"
+            aria-pressed={fontSize === f.value}
+            className={fontSize === f.value ? "on" : ""}
+            onClick={() => setFontSize(f.value)}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
 
       <h3>AI にタスクを任せる</h3>
       <p>

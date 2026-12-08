@@ -434,7 +434,6 @@ export function App() {
                 <input
                   ref={searchRef}
                   className="qa-input"
-                  style={{ fontSize: 15 }}
                   placeholder="タスクを検索"
                   value={view.query}
                   onChange={(e) =>

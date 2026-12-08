@@ -3,12 +3,27 @@
  * 無彩色を基調にし、シリーズ共通のピンク（--brand）はロゴと要所の差し色にだけ使う。
  * 2 サイトはライト固定だが、毎日開くタスク管理ではダークモードを残し、neutral テーマのダーク側の値を使う。
  */
+:root[data-font-size="small"] {
+  --fs-step: 0px;
+}
+
+:root[data-font-size="large"] {
+  --fs-step: 2px;
+}
+
 :root {
   --font:
     -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
     "Segoe UI", "Yu Gothic UI", Meiryo, sans-serif;
   --mono: ui-monospace, "SF Mono", Monaco, Consolas, "Liberation Mono", monospace;
   --font-logo: "Jersey 15", ui-monospace, monospace;
+
+  /*
+   * タスクの一覧・追加欄・詳細の文字は、設定の「文字の大きさ」で --fs-step だけ大きくする。
+   * 小が以前の大きさで、既定の中はそれより 1px 大きい。
+   */
+  --fs-base: 14px;
+  --fs-step: 1px;
 
   --bg: #ffffff;
   --bg-sidebar: #fafafa;
@@ -447,7 +462,7 @@ kbd {
   padding: 6px 2px;
   border-bottom: 1px solid var(--border);
   font-weight: 700;
-  font-size: 13px;
+  font-size: calc(13px + var(--fs-step));
 }
 
 .section-head .n {
@@ -490,6 +505,7 @@ kbd {
   gap: 10px;
   padding: 9px 6px 9px 4px;
   border-bottom: 1px solid var(--border);
+  font-size: calc(var(--fs-base) + var(--fs-step));
   cursor: pointer;
   background: var(--bg);
   touch-action: manipulation;
@@ -557,7 +573,8 @@ kbd {
   flex: none;
   width: 20px;
   height: 20px;
-  margin-top: 1px;
+  /* 文字が大きくなっても 1 行目の中ほどに揃える。1.45em は .task-title の line-height */
+  margin-top: calc((1.45em - 20px) / 2 + 1px);
   border-radius: 50%;
   border: 1.6px solid var(--c);
   display: grid;
@@ -633,7 +650,7 @@ kbd {
 }
 
 .task-note-preview {
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--fs-step));
   color: var(--text-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -647,7 +664,7 @@ kbd {
   align-items: center;
   gap: 4px 12px;
   margin-top: 3px;
-  font-size: 12px;
+  font-size: calc(12px + var(--fs-step));
   color: var(--text-3);
 }
 
@@ -688,8 +705,8 @@ kbd {
   background: var(--ai-soft);
   color: var(--ai);
   font-weight: 600;
-  font-size: 11.5px;
-  line-height: 19px;
+  font-size: calc(11.5px + var(--fs-step));
+  line-height: calc(19px + var(--fs-step));
 }
 
 .ai-badge.review {
@@ -794,8 +811,8 @@ kbd {
 .qa-backdrop,
 .qa-input {
   font: inherit;
-  font-size: 15px;
-  line-height: 24px;
+  font-size: calc(15px + var(--fs-step));
+  line-height: 1.6;
   padding: 0;
   margin: 0;
   letter-spacing: normal;
@@ -857,7 +874,7 @@ kbd {
   padding: 2px 8px;
   border: 1px solid var(--border-strong);
   border-radius: 6px;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--fs-step));
   color: var(--text-2);
   background: var(--bg);
   white-space: nowrap;
@@ -890,7 +907,7 @@ button.chip:hover {
 
 .qa-hint {
   color: var(--text-3);
-  font-size: 12px;
+  font-size: calc(12px + var(--fs-step));
 }
 
 .qa-foot {
@@ -1086,6 +1103,7 @@ button.chip:hover {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  font-size: calc(var(--fs-base) + var(--fs-step));
   animation: slide-in 0.22s var(--ease);
 }
 
@@ -1102,7 +1120,7 @@ button.chip:hover {
   gap: 4px;
   padding: 10px 10px 4px 16px;
   color: var(--text-3);
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--fs-step));
   min-height: 48px;
 }
 
@@ -1152,13 +1170,13 @@ button.chip:hover {
 }
 
 .detail-title {
-  font-size: 18px;
+  font-size: calc(18px + var(--fs-step));
   font-weight: 600;
   line-height: 1.4;
 }
 
 .detail-note {
-  font-size: 14px;
+  font-size: inherit;
   color: var(--text);
   min-height: 48px;
   margin-top: 6px;
@@ -1174,7 +1192,7 @@ button.chip:hover {
 }
 
 .prop-label {
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--fs-step));
   color: var(--text-3);
 }
 
@@ -1231,6 +1249,10 @@ button.chip:hover {
   color: var(--text-2);
 }
 
+.detail .seg button {
+  font-size: calc(13px + var(--fs-step));
+}
+
 .seg button.on {
   background: var(--bg-elev);
   color: var(--text);
@@ -1281,7 +1303,7 @@ button.chip:hover {
   padding: 12px 14px;
   border-radius: var(--radius);
   background: var(--ai-soft);
-  font-size: 13px;
+  font-size: calc(13px + var(--fs-step));
 }
 
 .ai-box strong {
@@ -1293,7 +1315,7 @@ button.chip:hover {
 }
 
 .comments h4 {
-  font-size: 13px;
+  font-size: calc(13px + var(--fs-step));
   margin: 22px 0 8px;
   display: flex;
   align-items: center;
@@ -1328,7 +1350,7 @@ button.chip:hover {
 }
 
 .comment-meta {
-  font-size: 12px;
+  font-size: calc(12px + var(--fs-step));
   color: var(--text-3);
   display: flex;
   gap: 8px;
@@ -1353,7 +1375,7 @@ button.chip:hover {
 .comment-text {
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--fs-step));
   margin-top: 2px;
 }
 
@@ -1384,7 +1406,7 @@ button.chip:hover {
 }
 
 .detail-foot {
-  font-size: 12px;
+  font-size: calc(12px + var(--fs-step));
   color: var(--text-3);
   margin-top: 28px;
   display: flex;
@@ -1612,6 +1634,10 @@ button.chip:hover {
 }
 
 @media (max-width: 760px) {
+  :root {
+    --fs-base: 15px;
+  }
+
   body {
     font-size: 15px;
   }

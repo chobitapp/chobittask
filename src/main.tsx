@@ -2,9 +2,11 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { installAiBridge } from "./lib/ai";
+import { installPrefs } from "./lib/prefs";
 import { seedIfFirstVisit } from "./lib/seed";
 import "./styles.css";
 
+installPrefs();
 seedIfFirstVisit();
 installAiBridge();
 
