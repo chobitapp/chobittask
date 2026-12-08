@@ -3,7 +3,8 @@
  *
  * 初期版はタスクがブラウザの中にしか無いため、AI はこのページを通して操作する。
  * - window.chobittask: ブラウザを操作できる AI（Claude in Chrome など）がページ上の JavaScript から呼ぶ
- * - WebMCP（navigator.modelContext）: 対応ブラウザでは同じ操作を MCP のツールとして公開する
+ * - WebMCP（document.modelContext）: 対応ブラウザでは同じ操作をツールとして公開する。
+ *   Chrome DevTools MCP を使えば、Claude Code などの外部の AI も開いているタブのツールを呼べる
  * Google ログインで D1 に保存するようになったら、同じ操作をサーバーの MCP エンドポイントからも公開する。
  */
 import { actions, store } from "./app";
@@ -310,17 +311,26 @@ AI に依頼されたタスクは aiStatus が queued（依頼済み）→ worki
 
 // ---------------------------------------------------------------- WebMCP
 
+interface ToolAnnotations {
+  /** 読み取りだけで、データを変えない */
+  readOnlyHint?: boolean;
+  /** 取り消しにくい、影響の大きい操作。エージェントやブラウザがユーザーに確認を求める目安になる */
+  consequentialHint?: boolean;
+}
+
 interface ModelContextTool {
   name: string;
+  title?: string;
   description: string;
   inputSchema: Record<string, unknown>;
-  execute: (args: Record<string, unknown>) => Promise<unknown>;
-  annotations?: { readOnlyHint?: boolean };
+  /** 戻り値はブラウザが JSON 文字列にしてエージェントへ渡す */
+  execute: (input: Record<string, unknown>, options?: { signal?: AbortSignal }) => Promise<unknown>;
+  annotations?: ToolAnnotations;
 }
 
 interface ModelContext {
-  provideContext?: (ctx: { tools: ModelContextTool[] }) => void;
-  registerTool?: (tool: ModelContextTool) => unknown;
+  /** Chrome 151 より前は Promise を返さない */
+  registerTool: (tool: ModelContextTool) => Promise<void> | undefined;
 }
 
 const str = (description: string) => ({ type: "string", description });
@@ -337,32 +347,26 @@ const taskFieldsSchema = {
 
 function tool(
   name: string,
+  title: string,
   description: string,
   properties: Record<string, unknown>,
   required: string[],
   run: (a: Record<string, unknown>) => unknown,
-  readOnly = false,
+  annotations: ToolAnnotations = {},
 ): ModelContextTool {
   return {
     name,
+    title,
     description,
     inputSchema: { type: "object", properties, required },
-    annotations: { readOnlyHint: readOnly },
-    execute: async (args) => {
-      try {
-        const result = run(args ?? {});
-        return {
-          content: [{ type: "text", text: JSON.stringify(result ?? { ok: true }, null, 2) }],
-        };
-      } catch (e) {
-        return {
-          content: [{ type: "text", text: String(e instanceof Error ? e.message : e) }],
-          isError: true,
-        };
-      }
-    },
+    annotations,
+    // 失敗は例外として投げ、ブラウザにツールの失敗として扱わせる
+    execute: async (input) => run(input ?? {}) ?? { ok: true },
   };
 }
+
+const READ_ONLY: ToolAnnotations = { readOnlyHint: true };
+const CONSEQUENTIAL: ToolAnnotations = { consequentialHint: true };
 
 const s = (v: unknown) => (typeof v === "string" ? v : undefined);
 
@@ -371,14 +375,16 @@ function webMcpTools(): ModelContextTool[] {
   return [
     tool(
       "chobittask_list_ai_requests",
+      "AI への依頼を取得",
       "ユーザーが AI に依頼した、まだ報告していないタスクを優先度順に返す。AI 依頼をこなす時は最初にこれを呼ぶ。",
       {},
       [],
       () => api.listAiRequests(),
-      true,
+      READ_ONLY,
     ),
     tool(
       "chobittask_list_tasks",
+      "タスクの一覧",
       "タスクの一覧を返す。view で受信箱・今日・近日予定などに絞り込める。",
       {
         view: { type: "string", enum: ["inbox", "today", "upcoming", "ai", "completed", "all"] },
@@ -392,18 +398,20 @@ function webMcpTools(): ModelContextTool[] {
           project: s(a.project),
           query: s(a.query),
         }),
-      true,
+      READ_ONLY,
     ),
     tool(
       "chobittask_get_task",
+      "タスクの詳細",
       "タスク 1 件の詳細とやりとりを返す。",
       id,
       ["id"],
       (a) => api.getTask(String(a.id)),
-      true,
+      READ_ONLY,
     ),
     tool(
       "chobittask_add_task",
+      "タスクを追加",
       "タスクを追加する。text を渡すとクイック追加と同じ自然文（例: 明日 15時 資料作成 #仕事 p1 @ai）として解釈する。",
       { text: str("自然文でのタスク。title の代わりに使える"), ...taskFieldsSchema },
       [],
@@ -414,6 +422,7 @@ function webMcpTools(): ModelContextTool[] {
     ),
     tool(
       "chobittask_update_task",
+      "タスクを変更",
       "タスクの属性を変更する。渡した項目だけ変わる。",
       { ...id, ...taskFieldsSchema },
       ["id"],
@@ -426,6 +435,7 @@ function webMcpTools(): ModelContextTool[] {
     ),
     tool(
       "chobittask_start_ai_task",
+      "AI 依頼に着手",
       "AI に依頼されたタスクに着手したことを知らせる（作業中にする）。",
       { ...id, message: str("任意のひとこと") },
       ["id"],
@@ -433,6 +443,7 @@ function webMcpTools(): ModelContextTool[] {
     ),
     tool(
       "chobittask_report_ai_task",
+      "AI 依頼を報告",
       "AI に依頼されたタスクの作業結果を報告し、ユーザーの確認待ちにする。",
       { ...id, text: str("やったことと結果") },
       ["id", "text"],
@@ -440,6 +451,7 @@ function webMcpTools(): ModelContextTool[] {
     ),
     tool(
       "chobittask_add_comment",
+      "コメントを残す",
       "タスクにコメントを残す（AI の発言として記録）。",
       { ...id, text: str("コメント") },
       ["id", "text"],
@@ -447,34 +459,54 @@ function webMcpTools(): ModelContextTool[] {
     ),
     tool(
       "chobittask_complete_task",
+      "タスクを完了",
       "タスクを完了にする。繰り返しタスクは次回の期日へ進む。",
       id,
       ["id"],
       (a) => api.completeTask(String(a.id)),
+      CONSEQUENTIAL,
     ),
-    tool("chobittask_delete_task", "タスクを削除する。ユーザーは取り消せる。", id, ["id"], (a) =>
-      api.deleteTask(String(a.id)),
+    tool(
+      "chobittask_delete_task",
+      "タスクを削除",
+      "タスクを削除する。ユーザーは取り消せる。",
+      id,
+      ["id"],
+      (a) => api.deleteTask(String(a.id)),
+      CONSEQUENTIAL,
     ),
     tool(
       "chobittask_list_projects",
+      "プロジェクトの一覧",
       "プロジェクトの一覧を返す。",
       {},
       [],
       () => api.listProjects(),
-      true,
+      READ_ONLY,
     ),
   ];
 }
 
+/** WebMCP の入口。Chrome 150 より前の試験実装は navigator に置いていた */
+export function getModelContext(): ModelContext | undefined {
+  type WithMc = { modelContext?: ModelContext };
+  return (
+    (document as Document & WithMc).modelContext ?? (navigator as Navigator & WithMc).modelContext
+  );
+}
+
 export function installAiBridge() {
   (window as unknown as { chobittask: typeof api }).chobittask = api;
-  const mc = (navigator as Navigator & { modelContext?: ModelContext }).modelContext;
-  if (!mc) return;
-  const tools = webMcpTools();
-  try {
-    if (mc.provideContext) mc.provideContext({ tools });
-    else if (mc.registerTool) for (const t of tools) mc.registerTool(t);
-  } catch (e) {
-    console.warn("WebMCP へのツール登録に失敗しました", e);
+  const mc = getModelContext();
+  if (!mc?.registerTool) return;
+  // 1 つの登録に失敗しても、残りのツールは使えるようにする
+  for (const t of webMcpTools()) {
+    try {
+      Promise.resolve(mc.registerTool(t)).catch((e) =>
+        console.warn(`WebMCP へのツール登録に失敗しました: ${t.name}`, e),
+      );
+    } catch (e) {
+      console.warn(`WebMCP へのツール登録に失敗しました: ${t.name}`, e);
+    }
   }
 }

@@ -22,9 +22,16 @@ await chobittask.updateTask(id, { due: "2026-12-25", priority: 2 })
 await chobittask.completeTask(id)
 ```
 
-### 2. WebMCP（navigator.modelContext）
+### 2. WebMCP（document.modelContext）
 
-WebMCP に対応したブラウザでは、同じ操作を `chobittask_list_ai_requests`、`chobittask_report_ai_task` などのツールとして公開しています。
+WebMCP が有効な Chrome では、同じ操作を `chobittask_list_ai_requests`、`chobittask_report_ai_task` などのツールとして公開しています。
+削除と完了のツールには `consequentialHint` を付けています。実行する前にユーザーに確認してください。
+
+Claude Code などブラウザの外にいる AI は、Chrome DevTools MCP（`chrome-devtools-mcp`）を `--categoryExperimentalWebmcp` 付きで起動し、開いている chobittask のタブにつないで使えます。
+
+1. `list_pages` で chobittask のタブの pageId を調べる
+2. `list_webmcp_tools` でツールの一覧を得る
+3. `execute_webmcp_tool` に pageId・toolName・input（JSON 文字列）を渡して実行する
 
 ## AI 依頼の流れ
 

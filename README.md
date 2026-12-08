@@ -30,7 +30,7 @@ https://chobittask.nanabit.dev
 | AI の種類                                        | 使い方                                                                                    |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------- |
 | ブラウザを操作できる AI（Claude in Chrome など） | ページ上の `window.chobittask` を呼びます。設定画面に AI へ渡す指示文があります           |
-| WebMCP 対応ブラウザの AI                         | `navigator.modelContext` に登録したツール（`chobittask_list_ai_requests` など）を使います |
+| WebMCP が有効な Chrome とつないだ AI             | `document.modelContext` に登録したツール（`chobittask_list_ai_requests` など）を使います  |
 | チャットの AI                                    | タスク詳細の「依頼文をコピー」で依頼文を渡し、返答を「AI の返答として記録」で貼り付けます |
 
 AI 向けの説明は [`public/llms.txt`](public/llms.txt)、API の全文はページ上で `chobittask.help()` を実行すると読めます。
@@ -40,6 +40,17 @@ const tasks = await chobittask.listAiRequests();
 await chobittask.start(tasks[0].id);
 await chobittask.report(tasks[0].id, "やったことと結果");
 ```
+
+### Chrome DevTools MCP で WebMCP のツールを使う
+
+Claude Code などの AI から、普段使っている Chrome で開いた chobittask のタブを WebMCP のツールで操作できます。2026 年 12 月時点で WebMCP は Chrome のオリジントライアル中です。chobittask はトライアルに登録していないので、使う人の Chrome でフラグを有効にします。
+
+1. Chrome で `chrome://flags/#enable-webmcp-testing` を Enabled にして再起動する
+2. `chrome://inspect/#remote-debugging` でリモートデバッグを有効にする
+3. AI の MCP 設定で `chrome-devtools-mcp` に `--autoConnect` と `--categoryExperimentalWebmcp` を付ける。初めて接続する時に Chrome が許可を求める
+4. AI は `list_webmcp_tools` と `execute_webmcp_tool` で操作する
+
+`--autoConnect` は普段の Chrome のプロファイルにつなぐので、AI はそのプロファイル全体（他のタブやログイン状態）を操作できるようになります。分けたい場合は、別の `--user-data-dir` と `--remote-debugging-port=9222` で Chrome を起動し、`--autoConnect` の代わりに `--browserUrl http://127.0.0.1:9222` を使います。タスクはプロファイルごとに保存されるので、その場合は使うプロファイルにタスクがあることを確かめてください。
 
 ## 開発
 

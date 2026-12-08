@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { getModelContext } from "../lib/ai";
 import { actions, store } from "../lib/app";
 import { parseData } from "../lib/storage";
 import { dismissToast, showToast, subscribeToasts, type Toast } from "../lib/toast";
@@ -91,7 +92,7 @@ await chobittask.listAiRequests() で私が AI に依頼したタスクを取得
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [copied, setCopied] = useState(false);
-  const webmcp = "modelContext" in navigator;
+  const webmcp = !!getModelContext();
 
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(store.getData(), null, 2)], { type: "application/json" });
