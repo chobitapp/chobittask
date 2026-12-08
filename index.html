@@ -17,6 +17,15 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <!-- AI エージェント向けの説明。ページ上の window.chobittask の使い方を書いている -->
     <link rel="help" type="text/plain" href="/llms.txt" title="AI agent guide" />
+    <!--
+      WebMCP（document.modelContext）を有効にするオリジントライアルのトークン。
+      https://chobittask.nanabit.dev 専用で、2027-03-30 に切れる。更新したら差し替える。
+      登録の管理: https://developer.chrome.com/origintrials/#/trials/my
+    -->
+    <meta
+      http-equiv="origin-trial"
+      content="Auj+uRZikj3PaTPg/UW+0AfzEFQmwlKoJPhghGZRkp5psVuiGjubm6GexCSKTYCd15WCxhNoYPgvtPMv8s2hpgUAAABWeyJvcmlnaW4iOiJodHRwczovL2Nob2JpdHRhc2submFuYWJpdC5kZXY6NDQzIiwiZmVhdHVyZSI6IldlYk1DUCIsImV4cGlyeSI6MTgwNjM2NDgwMH0="
+    />
   </head>
   <body>
     <div id="root"></div>

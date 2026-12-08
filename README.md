@@ -43,12 +43,13 @@ await chobittask.report(tasks[0].id, "やったことと結果");
 
 ### Chrome DevTools MCP で WebMCP のツールを使う
 
-Claude Code などの AI から、普段使っている Chrome で開いた chobittask のタブを WebMCP のツールで操作できます。2026 年 12 月時点で WebMCP は Chrome のオリジントライアル中です。chobittask はトライアルに登録していないので、使う人の Chrome でフラグを有効にします。
+Claude Code などの AI から、普段使っている Chrome で開いた chobittask のタブを WebMCP のツールで操作できます。2026 年 12 月時点で WebMCP は Chrome のオリジントライアル中（Chrome 149〜162、2027-03-30 まで）です。chobittask は本番の URL でトライアルに登録しているので、Chrome 149 以降ならフラグを有効にしなくても使えます。トークンは `index.html` にあり、期限が来たら差し替えます。
 
-1. Chrome で `chrome://flags/#enable-webmcp-testing` を Enabled にして再起動する
-2. `chrome://inspect/#remote-debugging` でリモートデバッグを有効にする
-3. AI の MCP 設定で `chrome-devtools-mcp` に `--autoConnect` と `--categoryExperimentalWebmcp` を付ける。初めて接続する時に Chrome が許可を求める
-4. AI は `list_webmcp_tools` と `execute_webmcp_tool` で操作する
+1. `chrome://inspect/#remote-debugging` でリモートデバッグを有効にする
+2. AI の MCP 設定で `chrome-devtools-mcp` に `--autoConnect` と `--categoryExperimentalWebmcp` を付ける。初めて接続する時に Chrome が許可を求める
+3. AI は `list_webmcp_tools` と `execute_webmcp_tool` で操作する
+
+ローカルの開発サーバー（localhost）にはトークンが効かないので、`chrome://flags/#enable-webmcp-testing` を Enabled にして試します。
 
 `--autoConnect` は普段の Chrome のプロファイルにつなぐので、AI はそのプロファイル全体（他のタブやログイン状態）を操作できるようになります。分けたい場合は、別の `--user-data-dir` と `--remote-debugging-port=9222` で Chrome を起動し、`--autoConnect` の代わりに `--browserUrl http://127.0.0.1:9222` を使います。タスクはプロファイルごとに保存されるので、その場合は使うプロファイルにタスクがあることを確かめてください。
 
