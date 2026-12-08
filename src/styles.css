@@ -5,10 +5,12 @@
  */
 :root[data-font-size="small"] {
   --fs-step: 0px;
+  --icon-scale: 1;
 }
 
 :root[data-font-size="large"] {
-  --fs-step: 2px;
+  --fs-step: 6px;
+  --icon-scale: 1.3;
 }
 
 :root {
@@ -19,11 +21,14 @@
   --font-logo: "Jersey 15", ui-monospace, monospace;
 
   /*
-   * タスクの一覧・追加欄・詳細の文字は、設定の「文字の大きさ」で --fs-step だけ大きくする。
-   * 小が以前の大きさで、既定の中はそれより 1px 大きい。
+   * 設定の「文字の大きさ」で、画面のすべての文字を --fs-step だけ大きくする。
+   * 小が元の大きさ（本文 14px）で、中は 3px、大は 6px 大きい。
+   * 文字だけ大きくすると 1 行に収まる字数が減るので、サイドバーなどの幅も一緒に広げる。
    */
   --fs-base: 14px;
-  --fs-step: 1px;
+  --fs-step: 3px;
+  /* アイコンとチェックの丸は文字ほど大きくすると詰まって見えるので、控えめに広げる */
+  --icon-scale: 1.15;
 
   --bg: #ffffff;
   --bg-sidebar: #fafafa;
@@ -57,8 +62,8 @@
   --radius-sm: 8px;
   --radius: 10px;
   --radius-lg: 12px;
-  --sidebar-w: 268px;
-  --detail-w: 420px;
+  --sidebar-w: calc(268px + var(--fs-step) * 6);
+  --detail-w: calc(420px + var(--fs-step) * 12);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   color-scheme: light;
 }
@@ -121,7 +126,7 @@ body,
 
 body {
   font-family: var(--font);
-  font-size: 14px;
+  font-size: calc(var(--fs-base) + var(--fs-step));
   line-height: 1.5;
   color: var(--text);
   background: var(--bg);
@@ -162,7 +167,7 @@ select {
 
 kbd {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: calc(11px + var(--fs-step));
   padding: 1px 5px;
   border: 1px solid var(--border-strong);
   border-bottom-width: 2px;
@@ -211,7 +216,7 @@ kbd {
 }
 
 .content {
-  max-width: 760px;
+  max-width: calc(760px + var(--fs-step) * 20);
   margin: 0 auto;
   padding: 8px 32px 120px;
 }
@@ -331,7 +336,7 @@ kbd {
 
 .nav-item .count {
   margin-left: auto;
-  font-size: 12px;
+  font-size: calc(12px + var(--fs-step));
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
   font-weight: 400;
@@ -369,7 +374,7 @@ kbd {
   display: flex;
   align-items: center;
   padding: 18px 8px 4px;
-  font-size: 12px;
+  font-size: calc(12px + var(--fs-step));
   font-weight: 600;
   color: var(--text-3);
 }
@@ -406,7 +411,7 @@ kbd {
 
 .side-footer .nav-item {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: calc(13px + var(--fs-step));
 }
 
 /* ---------------------------------------------------------------- 見出し */
@@ -420,7 +425,7 @@ kbd {
 
 /* chobitmail の節見出しと同じく、左にブランド色の縦線を引く */
 .view-title {
-  font-size: 24px;
+  font-size: calc(24px + var(--fs-step));
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.3;
@@ -437,7 +442,7 @@ kbd {
 }
 
 .view-sub {
-  font-size: 13px;
+  font-size: calc(13px + var(--fs-step));
   color: var(--text-3);
 }
 
@@ -481,7 +486,7 @@ kbd {
 
 .link-btn {
   color: var(--accent-text);
-  font-size: 13px;
+  font-size: calc(13px + var(--fs-step));
   padding: 2px 6px;
   border-radius: 5px;
 }
@@ -505,7 +510,6 @@ kbd {
   gap: 10px;
   padding: 9px 6px 9px 4px;
   border-bottom: 1px solid var(--border);
-  font-size: calc(var(--fs-base) + var(--fs-step));
   cursor: pointer;
   background: var(--bg);
   touch-action: manipulation;
@@ -570,11 +574,12 @@ kbd {
 
 .check {
   --c: var(--p4);
+  --size: calc(20px * var(--icon-scale));
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: var(--size);
+  height: var(--size);
   /* 文字が大きくなっても 1 行目の中ほどに揃える。1.45em は .task-title の line-height */
-  margin-top: calc((1.45em - 20px) / 2 + 1px);
+  margin-top: calc((1.45em - var(--size)) / 2 + 1px);
   border-radius: 50%;
   border: 1.6px solid var(--c);
   display: grid;
@@ -746,13 +751,13 @@ kbd {
 
 .empty h3 {
   color: var(--text);
-  font-size: 15px;
+  font-size: calc(15px + var(--fs-step));
   margin: 0 0 4px;
 }
 
 .empty p {
   margin: 0;
-  font-size: 13px;
+  font-size: calc(13px + var(--fs-step));
 }
 
 /* ---------------------------------------------------------------- 追加 */
@@ -931,7 +936,7 @@ button.chip:hover {
   padding: 0 12px;
   border-radius: var(--radius-sm);
   font-weight: 600;
-  font-size: 13px;
+  font-size: calc(13px + var(--fs-step));
   background: var(--bg-hover);
   white-space: nowrap;
 }
@@ -1008,7 +1013,7 @@ button.chip:hover {
 .modal {
   position: relative;
   width: 100%;
-  max-width: 600px;
+  max-width: calc(600px + var(--fs-step) * 20);
   background: var(--bg-elev);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
@@ -1029,19 +1034,19 @@ button.chip:hover {
 
 .modal h2 {
   margin: 0 0 12px;
-  font-size: 17px;
+  font-size: calc(17px + var(--fs-step));
 }
 
 .modal h3 {
   margin: 20px 0 8px;
-  font-size: 13px;
+  font-size: calc(13px + var(--fs-step));
   color: var(--text-2);
 }
 
 .modal p {
   margin: 6px 0;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: calc(13px + var(--fs-step));
 }
 
 .modal .close {
@@ -1069,13 +1074,13 @@ button.chip:hover {
   gap: 8px;
   padding: 5px 0;
   border-bottom: 1px solid var(--border);
-  font-size: 13px;
+  font-size: calc(13px + var(--fs-step));
 }
 
 .codebox {
   position: relative;
   font-family: var(--mono);
-  font-size: 12px;
+  font-size: calc(12px + var(--fs-step));
   background: var(--bg-hover);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -1103,7 +1108,6 @@ button.chip:hover {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  font-size: calc(var(--fs-base) + var(--fs-step));
   animation: slide-in 0.22s var(--ease);
 }
 
@@ -1186,7 +1190,7 @@ button.chip:hover {
 .props {
   margin: 18px 0;
   display: grid;
-  grid-template-columns: 76px 1fr;
+  grid-template-columns: minmax(76px, max-content) 1fr;
   gap: 4px 8px;
   align-items: center;
 }
@@ -1245,12 +1249,8 @@ button.chip:hover {
   gap: 4px;
   padding: 3px 10px;
   border-radius: 6px;
-  font-size: 13px;
-  color: var(--text-2);
-}
-
-.detail .seg button {
   font-size: calc(13px + var(--fs-step));
+  color: var(--text-2);
 }
 
 .seg button.on {
@@ -1419,7 +1419,7 @@ button.chip:hover {
 .popover {
   position: fixed;
   z-index: 60;
-  width: 296px;
+  width: calc(296px + var(--fs-step) * 14);
   background: var(--bg-elev);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -1445,7 +1445,7 @@ button.chip:hover {
 
 .dp-preview {
   padding: 6px 14px;
-  font-size: 12px;
+  font-size: calc(12px + var(--fs-step));
   color: var(--accent-text);
   border-bottom: 1px solid var(--border);
 }
@@ -1472,7 +1472,7 @@ button.chip:hover {
 .dp-quick .sub {
   margin-left: auto;
   color: var(--text-3);
-  font-size: 12px;
+  font-size: calc(12px + var(--fs-step));
 }
 
 .cal {
@@ -1483,7 +1483,7 @@ button.chip:hover {
   display: flex;
   align-items: center;
   font-weight: 600;
-  font-size: 13px;
+  font-size: calc(13px + var(--fs-step));
   padding: 0 2px 6px;
 }
 
@@ -1500,12 +1500,12 @@ button.chip:hover {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   text-align: center;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--fs-step));
 }
 
 .cal-grid .wd {
   color: var(--text-3);
-  font-size: 11px;
+  font-size: calc(11px + var(--fs-step));
   padding: 2px 0;
 }
 
@@ -1551,7 +1551,7 @@ button.chip:hover {
   background: var(--bg-input);
   min-width: 0;
   flex: 1;
-  height: 32px;
+  height: calc(32px + var(--fs-step));
 }
 
 /* ---------------------------------------------------------------- 通知 */
@@ -1579,7 +1579,7 @@ button.chip:hover {
   color: #fafafa;
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--fs-step));
   animation: rise 0.2s var(--ease);
   max-width: calc(100vw - 32px);
 }
@@ -1636,10 +1636,6 @@ button.chip:hover {
 @media (max-width: 760px) {
   :root {
     --fs-base: 15px;
-  }
-
-  body {
-    font-size: 15px;
   }
 
   .sidebar {

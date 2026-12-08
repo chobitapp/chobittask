@@ -140,7 +140,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       <h2>設定・AI 連携</h2>
 
       <h3>文字の大きさ</h3>
-      <p>タスクの一覧・追加欄・詳細の文字の大きさを選べます。この端末だけの設定です。</p>
+      <p>画面全体の文字の大きさを選べます。この端末だけの設定です。</p>
       <div className="seg">
         {FONT_SIZES.map((f) => (
           <button

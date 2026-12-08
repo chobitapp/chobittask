@@ -58,6 +58,8 @@ export function Icon({
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
+      // 文字の大きさの設定に合わせて広げる。--icon-scale は styles.css で決める
+      style={{ width: `calc(${size}px * var(--icon-scale, 1))`, height: "auto" }}
       aria-hidden="true"
     >
       <path d={PATHS[name]} />
