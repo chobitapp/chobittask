@@ -1,11 +1,11 @@
 // オフラインでも開けるようにするための Service Worker。
 // 画面（HTML）はネットワーク優先にして、デプロイ後に古い画面が残り続けないようにしている。
 // ファイル名にハッシュが付く /assets/ 以下は内容が変わらないのでキャッシュ優先。
-const CACHE = "chobittask-v4";
+const CACHE = "chobittask-v5";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(["/", "/favicon.png", "/manifest.webmanifest"])),
+    caches.open(CACHE).then((c) => c.addAll(["/", "/favicon.png", "/favicon.png?v=2", "/manifest.webmanifest"])),
   );
   self.skipWaiting();
 });
