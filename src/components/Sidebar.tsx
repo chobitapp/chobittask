@@ -69,7 +69,7 @@ export function Sidebar({
       <div className="brand">
         {/* chobitmail・chobitfile と同じ形のロゴ。製品名の部分だけが製品ごとに変わる */}
         <div className="brand-logo" role="img" aria-label="chobittask">
-          <img src="/favicon.png" alt="" width={22} height={22} className="brand-logo__icon" />
+          <img src="/bit.png" alt="" width={22} height={22} className="brand-logo__icon" />
           <span className="brand-logo__wordmark" aria-hidden="true">
             <span className="brand-logo__chobit">chobit</span>
             <span className="brand-logo__product">task</span>
