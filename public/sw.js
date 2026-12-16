@@ -5,7 +5,9 @@ const CACHE = "chobittask-v6";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
-    caches.open(CACHE).then((c) => c.addAll(["/", "/bit.png", "/favicon.png?v=2", "/manifest.webmanifest"])),
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll(["/", "/bit.png", "/favicon.png?v=2", "/manifest.webmanifest"])),
   );
   self.skipWaiting();
 });
