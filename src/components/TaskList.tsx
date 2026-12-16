@@ -158,7 +158,7 @@ export function TaskList({
             showProject={showProject}
             hideDate={!!s.addDue && s.addDue.date === t.due?.date}
             sectionKey={s.key}
-            sortable={sortable}
+            sortable={sortable && !t.completedAt}
             onSelect={onSelect}
             onOpen={onOpen}
           />
@@ -182,7 +182,12 @@ export function TaskList({
       {sections.map((s) => {
         const title = sectionTitle(s);
         // 近日予定は空の日も見出しを出して、その日に追加・ドロップできるようにする
-        const hide = !s.tasks.length && !s.addDue && view.kind !== "ai" && sections.length > 1;
+        const hide =
+          s.key !== "all" &&
+          !s.tasks.length &&
+          !s.addDue &&
+          view.kind !== "ai" &&
+          sections.length > 1;
         if (hide) return null;
         const sectionDefaults = {
           ...defaults,
@@ -215,6 +220,7 @@ export function TaskList({
             )}
             {renderRows(s, s.tasks)}
             {canAdd &&
+              s.key !== "all-done" &&
               s.key !== "overdue" &&
               s.key !== "later" &&
               (view.kind !== "ai" || s.key === "queued") &&

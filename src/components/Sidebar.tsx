@@ -28,6 +28,7 @@ const NAV: { view: ViewId; label: string; icon: IconName; cls: string; key: stri
     cls: "ico-upcoming",
     key: "g u",
   },
+  { view: { kind: "all" }, label: "全タスク", icon: "all", cls: "ico-all", key: "g l" },
   { view: { kind: "ai" }, label: "AI に依頼", icon: "ai", cls: "ico-ai", key: "g a" },
   { view: { kind: "completed" }, label: "完了済み", icon: "done", cls: "ico-done", key: "g c" },
 ];

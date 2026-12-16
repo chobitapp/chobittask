@@ -81,6 +81,21 @@ describe("ops", () => {
     expect(sorted).toEqual(["C", "B", "A", "D"]);
   });
 
+  it("全タスクは受信箱と各プロジェクトをまとめ、完了済みは指定時だけ別枠に表示する", () => {
+    let d = ops.quickAdd(ops.emptyData(), "受信箱のタスク", now, today).data;
+    d = ops.quickAdd(d, "調査 #仕事 @ai", now, today).data;
+    d = ops.quickAdd(d, "明日 買い物 #家", now, today).data;
+    const done = ops.createTask(d, { title: "提出" }, now);
+    d = ops.completeTask(done.data, done.task.id, now, today).data;
+    const view = { kind: "all" } as const;
+    expect(ops.countForView(d, view, today)).toBe(3);
+    const sections = ops.sectionsForView(d, { ...view, includeCompleted: true }, today);
+    expect(sections.map((s) => s.tasks.map((t) => t.title))).toEqual([
+      ["受信箱のタスク", "調査", "買い物"],
+      ["提出"],
+    ]);
+  });
+
   it("今日の一覧には期限切れも出る", () => {
     let d = ops.emptyData();
     d = ops.createTask(d, { title: "古い", due: { date: "2026-12-01" } }, now).data;

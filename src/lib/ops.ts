@@ -306,11 +306,21 @@ const byDueThenOrder = (a: Task, b: Task) =>
   (a.due?.date ?? "").localeCompare(b.due?.date ?? "") || byOrder(a, b);
 const open = (t: Task) => !t.completedAt;
 
+const completedTasks = (tasks: Task[]) =>
+  tasks
+    .filter((t) => t.completedAt)
+    .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""));
+
 export const UPCOMING_DAYS = 14;
 
 export function sectionsForView(data: AppData, view: ViewId, today: string): Section[] {
   const tasks = data.tasks;
   switch (view.kind) {
+    case "all": {
+      const active = { key: "all", title: "", tasks: tasks.filter(open).sort(byOrder) };
+      if (!view.includeCompleted) return [active];
+      return [active, { key: "all-done", title: "完了済み", tasks: completedTasks(tasks) }];
+    }
     case "inbox":
       return [
         {
@@ -392,10 +402,7 @@ export function sectionsForView(data: AppData, view: ViewId, today: string): Sec
       ];
     }
     case "completed": {
-      const done = tasks
-        .filter((t) => t.completedAt)
-        .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""));
-      return [{ key: "completed", title: "", tasks: done }];
+      return [{ key: "completed", title: "", tasks: completedTasks(tasks) }];
     }
     case "search": {
       const q = view.query.trim().toLowerCase();

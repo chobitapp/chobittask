@@ -621,6 +621,16 @@ kbd {
   color: var(--text-3);
 }
 
+.completed-toggle {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 4px;
+  margin-left: auto;
+  cursor: pointer;
+  accent-color: var(--brand);
+}
+
 .view-header .icon-btn {
   align-self: center;
 }

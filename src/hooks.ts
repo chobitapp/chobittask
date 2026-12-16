@@ -35,6 +35,8 @@ export function useMediaQuery(query: string): boolean {
 
 export function viewToHash(v: ViewId): string {
   switch (v.kind) {
+    case "all":
+      return v.includeCompleted ? "#/all/completed" : "#/all";
     case "project":
       return `#/project/${v.projectId}`;
     case "search":
@@ -47,6 +49,8 @@ export function viewToHash(v: ViewId): string {
 export function hashToView(hash: string): ViewId {
   const [, kind, arg] = hash.replace(/^#/, "").split("/");
   switch (kind) {
+    case "all":
+      return arg === "completed" ? { kind, includeCompleted: true } : { kind };
     case "inbox":
     case "today":
     case "upcoming":

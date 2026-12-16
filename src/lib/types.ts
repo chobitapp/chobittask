@@ -66,6 +66,7 @@ export interface AppData {
 }
 
 export type ViewId =
+  | { kind: "all"; includeCompleted?: boolean }
   | { kind: "inbox" }
   | { kind: "today" }
   | { kind: "upcoming" }

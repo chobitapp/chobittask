@@ -29,6 +29,8 @@ const isTyping = (el: EventTarget | null) => {
 
 function viewTitle(view: ViewId, projectName?: string) {
   switch (view.kind) {
+    case "all":
+      return "全タスク";
     case "inbox":
       return "受信箱";
     case "today":
@@ -47,6 +49,7 @@ function viewTitle(view: ViewId, projectName?: string) {
 }
 
 const EMPTY: Record<ViewId["kind"], [string, string, string]> = {
+  all: ["✓", "未完了のタスクはありません", "新しいタスクは q キーで追加できます"],
   inbox: ["✓", "受信箱は空です", "思いついたことは q キーですぐ追加できます"],
   today: [
     "☀",
@@ -189,6 +192,7 @@ export function App() {
           i: { kind: "inbox" },
           t: { kind: "today" },
           u: { kind: "upcoming" },
+          l: { kind: "all" },
           a: { kind: "ai" },
           c: { kind: "completed" },
         };
@@ -200,7 +204,7 @@ export function App() {
         return;
       }
 
-      if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown") && sel) {
+      if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown") && sel && !sel.completedAt) {
         e.preventDefault();
         const section = sections.find((s) => s.tasks.some((t) => t.id === sel.id));
         if (!section) return;
@@ -436,6 +440,21 @@ export function App() {
               ) : (
                 <>
                   <h1 className="view-title">{viewTitle(view)}</h1>
+                  {view.kind === "all" && (
+                    <label className="view-sub completed-toggle">
+                      <input
+                        type="checkbox"
+                        checked={!!view.includeCompleted}
+                        onChange={(e) =>
+                          setView(
+                            { kind: "all", includeCompleted: e.target.checked },
+                            { replace: true },
+                          )
+                        }
+                      />
+                      完了済みも表示
+                    </label>
+                  )}
                   {subtitle && <span className="view-sub">{subtitle}</span>}
                 </>
               )}
